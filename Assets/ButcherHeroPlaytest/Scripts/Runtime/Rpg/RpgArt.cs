@@ -373,6 +373,7 @@ namespace ButcherHero.Playtest.Rpg
             var w = RpgModels.Find(visual, "Weapon_R");
             if (w != null) { weaponPivot = w; blade = w.GetComponent<Renderer>(); }
             anim = RpgAnim.Attach(visual);
+            RpgModels.FitWeapons("butcher", visual, anim);
             if (anim != null)
             {
                 anim.MakeUpperBody("spine", "1H_Melee_Attack_Chop", "2H_Melee_Attack_Chop", "2H_Melee_Attack_Spin", "Hit_A", "Throw", "Block");
@@ -408,6 +409,7 @@ namespace ButcherHero.Playtest.Rpg
             height *= RpgScaleSettings.Current.Multiplier(model); // thanh máu đặt theo chiều cao sau scale
             if (visual == null) return null;
             anim = RpgAnim.Attach(visual);
+            RpgModels.FitWeapons(model, visual, anim);
             if (anim != null)
             {
                 anim.Loco("Idle");

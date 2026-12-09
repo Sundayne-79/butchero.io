@@ -45,6 +45,7 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 |---|---|
 | `ArtSource/glutton_gltf/` | glTF gốc (Unity bỏ qua thư mục này) |
 | `Tools/BlenderPipeline/convert_models.py` | Sửa + xuất FBX: chân y=0, cao 1m, gắn vũ khí vào xương tay, vùng phát sáng mắt quái xương, bản lề nắp rương, tên clip gọn |
+| `Tools/BlenderPipeline/weapon_fit.py` | Đo tư thế vũ khí chuẩn (khung đầu Idle) ghi vào manifest `weaponFits`; Unity dùng để tự xoay/đặt lại vũ khí nếu import FBX lệch trục (rìu cầm ngược) |
 | `Tools/BlenderPipeline/render_preview.py` | Render ảnh kiểm tra FBX |
 | `Assets/ButcherHeroArt/Resources/ButcherHeroArt/Models/` | 43 FBX + `models_manifest.json` |
 | `Assets/ButcherHeroArt/Shaders/Resources/` | `ButcherHero/Toon`, `ButcherHero/Water` (Built-in RP) |
@@ -54,8 +55,9 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 Xuất lại model sau khi sửa glTF:
 ```bash
 blender -b -P Tools/BlenderPipeline/convert_models.py -- --src ArtSource/glutton_gltf --out Assets/ButcherHeroArt/Resources/ButcherHeroArt/Models --manifest Assets/ButcherHeroArt/Resources/ButcherHeroArt/models_manifest.json
+blender -b -P Tools/BlenderPipeline/weapon_fit.py -- Assets/ButcherHeroArt/Resources/ButcherHeroArt/Models Assets/ButcherHeroArt/Resources/ButcherHeroArt/models_manifest.json
 ```
-Nếu model quay ngược hướng sau khi import, đặt `RpgModels.ModelYaw = 180`.
+Hướng mặt nhân vật và vũ khí trên tay được Unity tự căn lúc spawn (xem Console `[ButcherHero]`).
 
 Hệ số playtest (giá nâng cấp, souls/kill, tỉ lệ rơi key, tốc độ hồi quái...) nằm ở component `RpgGame` → **Tuning / RPG Tuning** trong Inspector.
 

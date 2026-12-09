@@ -671,22 +671,25 @@ namespace ButcherHero.Playtest.Rpg
                 float range = database.heroStats.base_profile.base_attack_range_m * 0.6f + 0.6f;
                 _hero.target = NearestEnemy(_hero.root.position, range + 0.5f);
                 _hero.attackTimer -= dt;
-                if (_hero.target != null)
+                // đòn đang vung: trừ máu đúng khung lưỡi rìu chạm
+                if (_hero.pendingHitTimer >= 0f)
                 {
-                    var to = _hero.target.root.position - _hero.root.position; to.y = 0;
+                    _hero.pendingHitTimer -= dt;
+                    if (_hero.pendingHitTimer <= 0f) { _hero.pendingHitTimer = -1f; ResolveHeroHit(range); }
+                }
+                var faceTarget = _hero.pendingTarget != null && _hero.pendingTarget.Alive && _hero.pendingHitTimer >= 0f ? _hero.pendingTarget : _hero.target;
+                if (faceTarget != null)
+                {
+                    var to = faceTarget.root.position - _hero.root.position; to.y = 0;
                     if (!moving && to.sqrMagnitude > 0.01f) _hero.root.rotation = Quaternion.Slerp(_hero.root.rotation, Quaternion.LookRotation(to), dt * 14f);
-                    if (_hero.attackTimer <= 0f)
-                    {
-                        _hero.attackTimer = st.weaponCd;
-                        var w = database.equipment.GetWeapon(_sim.Save.weaponId);
-                        bool cleave = w != null && w.archetype == "Cut" && _enemies.Any(x => x.Alive && x != _hero.target && Vector3.Distance(x.root.position, _hero.target.root.position) < 1.8f);
-                        _hero.Swing(st.weaponCd, cleave);
-                        HitEnemy(_hero.target, _sim.RollHeroHit(out bool crit), crit);
-                        // Cut: chém lan quái sát bên (50%)
-                        if (w != null && w.archetype == "Cut")
-                            foreach (var e in _enemies.Where(x => x != _hero.target && x.Alive && Vector3.Distance(x.root.position, _hero.target.root.position) < 1.8f).ToList())
-                                HitEnemy(e, _sim.RollHeroHit(out bool c2) * 0.5f, c2);
-                    }
+                }
+                if (_hero.target != null && _hero.attackTimer <= 0f && _hero.pendingHitTimer < 0f)
+                {
+                    _hero.attackTimer = st.weaponCd;
+                    var w = database.equipment.GetWeapon(_sim.Save.weaponId);
+                    bool cleave = w != null && w.archetype == "Cut" && _enemies.Any(x => x.Alive && x != _hero.target && Vector3.Distance(x.root.position, _hero.target.root.position) < 1.8f);
+                    _hero.pendingTarget = _hero.target;
+                    _hero.pendingHitTimer = _hero.Swing(st.weaponCd, cleave);
                 }
 
                 // rương ẩn
@@ -766,6 +769,22 @@ namespace ButcherHero.Playtest.Rpg
 
         private static Vector3 Flat(Vector3 p) => new Vector3(p.x, 0, p.z);
 
+        /// <summary>Lưỡi rìu chạm: đánh mục tiêu đã khóa (hoặc quái gần nhất nếu nó đã chết/chạy khỏi tầm), Cut chém lan 50%.</summary>
+        private void ResolveHeroHit(float range)
+        {
+            var t = _hero.pendingTarget;
+            _hero.pendingTarget = null;
+            if (_hero.Dead) return;
+            if (t == null || !t.Alive || Vector3.Distance(t.root.position, _hero.root.position) - (t.isBoss ? 1.5f : 0.3f) * t.scale > range + 1.5f)
+                t = NearestEnemy(_hero.root.position, range + 0.5f);
+            if (t == null) return;
+            HitEnemy(t, _sim.RollHeroHit(out bool crit), crit);
+            var w = database.equipment.GetWeapon(_sim.Save.weaponId);
+            if (w != null && w.archetype == "Cut")
+                foreach (var e in _enemies.Where(x => x != t && x.Alive && Vector3.Distance(x.root.position, t.root.position) < 1.8f).ToList())
+                    HitEnemy(e, _sim.RollHeroHit(out bool c2) * 0.5f, c2);
+        }
+
         private int NearestCamp(Vector3 p)
         {
             int best = -1; float bd = float.MaxValue;
@@ -824,7 +843,12 @@ namespace ButcherHero.Playtest.Rpg
                     if (dist > keep) MoveEnemy(e, heroPos, e.moveSpeed, dt, keep);
                     else Face(e, heroPos, dt);
                     e.attackTimer -= dt;
-                    if (e.attackTimer <= 0f && dist <= e.attackRange)
+                    if (e.pendingStrike >= 0f)
+                    {
+                        e.pendingStrike -= dt;
+                        if (e.pendingStrike <= 0f) { e.pendingStrike = -1f; EnemyStrike(e); }
+                    }
+                    else if (e.attackTimer <= 0f && dist <= e.attackRange)
                     {
                         e.attackTimer = e.attackInterval;
                         e.attackCount++;
@@ -852,6 +876,14 @@ namespace ButcherHero.Playtest.Rpg
                 SpawnTelegraph(e, _hero.root.position, e.aoeRadius * (e.isBoss ? 1f : 0.8f), teleDur, e.atk * teleMult);
                 return;
             }
+            // đòn thường: bắt đầu vung (lunge -> clip đánh), trúng sau StrikeDelay để khớp animation
+            e.pendingStrike = e.StrikeDelay();
+        }
+
+        /// <summary>Khung chạm của đòn thường: bắn đạn (Ranged) hoặc chém nếu hero còn trong tầm (lùi kịp thì né được).</summary>
+        private void EnemyStrike(RpgEnemy e)
+        {
+            if (!e.Alive || _hero.Dead) return;
             if (e.isRanged)
             {
                 var start = e.root.position + Vector3.up * 1.6f * e.scale;
@@ -861,7 +893,7 @@ namespace ButcherHero.Playtest.Rpg
                 _projectiles.Add(new RpgProjectile { t = orb, dir = dir, damage = e.atk });
                 return;
             }
-            DamageHero(e.atk);
+            if (Vector3.Distance(Flat(e.root.position), Flat(_hero.root.position)) <= e.attackRange + 0.8f) DamageHero(e.atk);
         }
 
         private void MoveEnemy(RpgEnemy e, Vector3 target, float speed, float dt, float stopDist)

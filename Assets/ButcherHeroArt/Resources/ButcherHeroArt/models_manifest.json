@@ -25,7 +25,24 @@
    "weapons": [
     "Weapon_R_w_cleaver"
    ],
-   "fbxBytes": 3190316
+   "fbxBytes": 3190316,
+   "weaponFits": [
+    {
+     "weapon": "Weapon_R_w_cleaver",
+     "bone": "handslot.r",
+     "handToCenter": [
+      0.02316,
+      0.09778,
+      0.14515
+     ],
+     "size": [
+      0.12513,
+      0.30146,
+      0.52031
+     ],
+     "handToHead": 0.32603
+    }
+   ]
   },
   {
    "name": "n_Bush_01",
@@ -457,7 +474,8 @@
    "emissiveVerts": 0,
    "hasLid": false,
    "weapons": [],
-   "fbxBytes": 3350620
+   "fbxBytes": 3350620,
+   "weaponFits": []
   },
   {
    "name": "sf_goblin_axe",
@@ -481,7 +499,8 @@
    "emissiveVerts": 0,
    "hasLid": false,
    "weapons": [],
-   "fbxBytes": 5614812
+   "fbxBytes": 5614812,
+   "weaponFits": []
   },
   {
    "name": "sf_orc_shield",
@@ -505,7 +524,8 @@
    "emissiveVerts": 0,
    "hasLid": false,
    "weapons": [],
-   "fbxBytes": 4860844
+   "fbxBytes": 4860844,
+   "weaponFits": []
   },
   {
    "name": "sf_troll_horn",
@@ -529,7 +549,8 @@
    "emissiveVerts": 0,
    "hasLid": false,
    "weapons": [],
-   "fbxBytes": 1544364
+   "fbxBytes": 1544364,
+   "weaponFits": []
   },
   {
    "name": "sk_fighter",
@@ -557,7 +578,24 @@
    "weapons": [
     "Weapon_R_w_skeleton_axe"
    ],
-   "fbxBytes": 3344156
+   "fbxBytes": 3344156,
+   "weaponFits": [
+    {
+     "weapon": "Weapon_R_w_skeleton_axe",
+     "bone": "handslot.r",
+     "handToCenter": [
+      0.03504,
+      0.0,
+      0.1724
+     ],
+     "size": [
+      0.16886,
+      0.45945,
+      0.57532
+     ],
+     "handToHead": 0.35905
+    }
+   ]
   },
   {
    "name": "sk_runner",
@@ -585,7 +623,24 @@
    "weapons": [
     "Weapon_R_w_skeleton_blade"
    ],
-   "fbxBytes": 3337324
+   "fbxBytes": 3337324,
+   "weaponFits": [
+    {
+     "weapon": "Weapon_R_w_skeleton_blade",
+     "bone": "handslot.r",
+     "handToCenter": [
+      0.02428,
+      -1e-05,
+      0.18227
+     ],
+     "size": [
+      0.12468,
+      0.25186,
+      0.65105
+     ],
+     "handToHead": 0.33978
+    }
+   ]
   },
   {
    "name": "sk_spitter",
@@ -613,7 +668,24 @@
    "weapons": [
     "Weapon_R_w_skeleton_staff"
    ],
-   "fbxBytes": 3370732
+   "fbxBytes": 3370732,
+   "weaponFits": [
+    {
+     "weapon": "Weapon_R_w_skeleton_staff",
+     "bone": "handslot.r",
+     "handToCenter": [
+      0.06872,
+      0.06126,
+      0.06857
+     ],
+     "size": [
+      0.29296,
+      0.23051,
+      0.7802
+     ],
+     "handToHead": 0.29791
+    }
+   ]
   },
   {
    "name": "sk_tank",
@@ -642,7 +714,39 @@
     "Weapon_R_w_skeleton_axe",
     "Weapon_L_w_skeleton_shield_large_a"
    ],
-   "fbxBytes": 3364764
+   "fbxBytes": 3364764,
+   "weaponFits": [
+    {
+     "weapon": "Weapon_L_w_skeleton_shield_large_a",
+     "bone": "handslot.l",
+     "handToCenter": [
+      -0.016,
+      0.00088,
+      -0.00339
+     ],
+     "size": [
+      0.16911,
+      0.34522,
+      0.441
+     ],
+     "handToHead": 0.30679
+    },
+    {
+     "weapon": "Weapon_R_w_skeleton_axe",
+     "bone": "handslot.r",
+     "handToCenter": [
+      0.02968,
+      -0.0,
+      0.14599
+     ],
+     "size": [
+      0.143,
+      0.38908,
+      0.48721
+     ],
+     "handToHead": 0.30406
+    }
+   ]
   }
  ]
 }

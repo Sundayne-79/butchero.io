@@ -18,20 +18,36 @@ namespace ButcherHero.Playtest.Rpg
         public RpgEnemy target;
         public bool Dead => respawnTimer > 0f;
 
+        // đòn đang vung: sát thương tính đúng lúc lưỡi rìu chạm (khung impact của clip), không phải lúc bắt đầu vung
+        public float pendingHitTimer = -1f;
+        public RpgEnemy pendingTarget;
+
+        /// <summary>Tỉ lệ thời điểm chạm trong clip (đo trong Blender: Chop khung 16/26, Spin khung 19/58).</summary>
+        public const float ChopImpact = 0.6f, SpinImpact = 0.32f;
+        /// <summary>Vung tối đa bao lâu thì phải chạm (giây): đòn đánh có cảm giác dứt khoát.</summary>
+        public const float MaxWindup = 0.3f;
+
         // model thật (null = hình khối primitive)
         public RpgAnim anim;
         public readonly MaterialPropertyBlock mpb = new MaterialPropertyBlock();
         private bool _deadShown;
         private bool _wasMoving;
 
-        /// <summary>Vung vũ khí. cooldown để tăng tốc clip khi đánh nhanh; spin = chém lan (Cut).</summary>
-        public void Swing(float cooldown = 0.8f, bool spin = false)
+        /// <summary>
+        /// Vung vũ khí. cooldown để tăng tốc clip khi đánh nhanh; spin = chém lan (Cut).
+        /// Trả về số giây tới lúc lưỡi chạm mục tiêu: gọi HitEnemy sau đúng khoảng này.
+        /// </summary>
+        public float Swing(float cooldown = 0.8f, bool spin = false)
         {
             swingT = 0f;
-            if (anim == null) return;
+            if (anim == null) return 0.28f * 0.45f; // dao primitive chạm ở 45% nhịp vung
             string clip = spin ? anim.First("2H_Melee_Attack_Spin", "1H_Melee_Attack_Chop") : anim.First("1H_Melee_Attack_Chop");
             float len = anim.Length(clip);
-            anim.Play(clip, Mathf.Clamp(len * 0.85f / Mathf.Max(0.15f, cooldown), 1f, 2.6f));
+            float impact = clip.StartsWith("2H_Melee_Attack_Spin") ? SpinImpact : ChopImpact;
+            float speed = Mathf.Clamp(len * 0.85f / Mathf.Max(0.15f, cooldown), 1f, 2.6f);
+            speed = Mathf.Clamp(Mathf.Max(speed, impact * len / MaxWindup), 1f, 3f);
+            anim.Play(clip, speed, false, 0.04f);
+            return impact * len / speed;
         }
 
         public void Cheer()
@@ -111,6 +127,7 @@ namespace ButcherHero.Playtest.Rpg
         public float deathTimer;
         public int spawnerIndex = -1;
         public int campIndex = -1;
+        public float pendingStrike = -1f; // đòn thường đang vung: trúng khi về 0
         public float keyChanceMult = 1f;
 
         // model thật (null = hình khối primitive)
@@ -199,7 +216,7 @@ namespace ButcherHero.Playtest.Rpg
                 else if (isRanged) clip = anim.First("Spellcast_Shoot", "1H_Melee_Attack_Chop");
                 else if (isBoss || archetype.StartsWith("Tank") || archetype.StartsWith("Elite")) clip = anim.First("2H_Melee_Attack_Chop", "1H_Melee_Attack_Chop");
                 else clip = anim.First("1H_Melee_Attack_Chop");
-                anim.Play(clip, Mathf.Max(1f, anim.Length(clip) / Mathf.Max(0.3f, attackInterval)));
+                anim.Play(clip, StrikeSpeed(clip), false, 0.04f);
             }
             _prevLunge = lunge;
             if (lunge > 0f) lunge -= dt * 4f;
@@ -212,6 +229,19 @@ namespace ButcherHero.Playtest.Rpg
                 flash = 0.6f;
             }
             RpgModels.SetFlash(body, flash, mpb);
+        }
+
+        private float StrikeSpeed(string clip) => Mathf.Max(1f, anim.Length(clip) / Mathf.Max(0.3f, attackInterval));
+
+        /// <summary>Giây từ lúc bắt đầu vung tới lúc đòn thường chạm (khớp clip đánh ~55% độ dài).</summary>
+        public float StrikeDelay()
+        {
+            if (anim == null) return 0.15f;
+            string clip = isRanged ? anim.First("Spellcast_Shoot", "1H_Melee_Attack_Chop")
+                : (isBoss || archetype.StartsWith("Tank") || archetype.StartsWith("Elite")) ? anim.First("2H_Melee_Attack_Chop", "1H_Melee_Attack_Chop")
+                : anim.First("1H_Melee_Attack_Chop");
+            if (!anim.Has(clip)) return 0.15f;
+            return Mathf.Min(0.6f, 0.55f * anim.Length(clip) / StrikeSpeed(clip));
         }
 
         public void Animate(float dt, float time)

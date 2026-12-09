@@ -20,6 +20,18 @@ namespace ButcherHero.Playtest.Rpg
         public string[] clips;
         public string[] weapons;
         public bool hasLid;
+        public WeaponFit[] weaponFits;
+    }
+
+    /// <summary>Tư thế vũ khí chuẩn đo trong Blender (Tools/BlenderPipeline/weapon_fit.py), hệ trục nhân vật: +Z trước, +Y lên.</summary>
+    [Serializable]
+    public class WeaponFit
+    {
+        public string weapon;
+        public string bone;
+        public float[] handToCenter;
+        public float[] size;
+        public float handToHead;
     }
 
     [Serializable]
@@ -246,6 +258,80 @@ namespace ButcherHero.Playtest.Rpg
             return y;
         }
 
+        private static Quaternion[] _axisRotations;
+
+        /// <summary>24 phép xoay vuông góc (mọi cách đặt một khối hộp theo trục).</summary>
+        private static Quaternion[] AxisRotations()
+        {
+            if (_axisRotations != null) return _axisRotations;
+            var list = new List<Quaternion>();
+            for (int x = 0; x < 4; x++)
+            for (int y = 0; y < 4; y++)
+            for (int z = 0; z < 4; z++)
+            {
+                var q = Quaternion.Euler(x * 90f, y * 90f, z * 90f);
+                bool dup = false;
+                foreach (var o in list) if (Mathf.Abs(Quaternion.Dot(o, q)) > 0.999f) { dup = true; break; }
+                if (!dup) list.Add(q);
+            }
+            return _axisRotations = list.ToArray();
+        }
+
+        private static Transform FindExact(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+            return null;
+        }
+
+        /// <summary>
+        /// Đặt lại vũ khí gắn tay cho khớp tư thế đo trong Blender (ở khung đầu clip Idle).
+        /// FBX từ Blender có thể bị Unity đổi trục ở object con của xương -> rìu cầm ngược. Thử 24 cách xoay vuông góc,
+        /// chọn cách có tâm + kích thước hộp bao khớp nhất, rồi dời cho tâm trùng vị trí chuẩn.
+        /// </summary>
+        public static void FitWeapons(string name, Transform visual, RpgAnim anim)
+        {
+            var info = Info(name);
+            if (info?.weaponFits == null || info.weaponFits.Length == 0 || visual == null) return;
+            anim?.SamplePose("Idle");
+            foreach (var fit in info.weaponFits)
+            {
+                if (fit.handToCenter == null || fit.handToCenter.Length < 3 || fit.size == null || fit.size.Length < 3) continue;
+                var w = FindExact(visual, fit.weapon) ?? Find(visual, fit.weapon);
+                var hand = FindExact(visual, fit.bone);
+                var head = FindExact(visual, "head");
+                var mf = w != null ? w.GetComponent<MeshFilter>() : null;
+                if (w == null || hand == null || head == null || mf == null || mf.sharedMesh == null) continue;
+                Vector3 handP = visual.InverseTransformPoint(hand.position);
+                float s = Vector3.Distance(handP, visual.InverseTransformPoint(head.position)) / Mathf.Max(1e-4f, fit.handToHead);
+                Vector3 wantC = handP + new Vector3(fit.handToCenter[0], fit.handToCenter[1], fit.handToCenter[2]) * s;
+                Vector3 wantS = new Vector3(fit.size[0], fit.size[1], fit.size[2]) * s;
+                var mb = mf.sharedMesh.bounds;
+                Quaternion baseRot = w.localRotation, best = baseRot;
+                float bestScore = float.MaxValue, firstScore = 0f;
+                Vector3 bestC = Vector3.zero;
+                foreach (var q in AxisRotations())
+                {
+                    w.localRotation = baseRot * q;
+                    Vector3 mn = Vector3.positiveInfinity, mx = Vector3.negativeInfinity;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var c = new Vector3((i & 1) == 0 ? mb.min.x : mb.max.x, (i & 2) == 0 ? mb.min.y : mb.max.y, (i & 4) == 0 ? mb.min.z : mb.max.z);
+                        var p = visual.InverseTransformPoint(w.TransformPoint(c));
+                        mn = Vector3.Min(mn, p); mx = Vector3.Max(mx, p);
+                    }
+                    Vector3 ctr = (mn + mx) * 0.5f, size = mx - mn;
+                    // tâm lệch (chiều + phía cán/lưỡi) quan trọng hơn kích thước
+                    float score = (ctr - wantC).magnitude * 2f + (size - wantS).magnitude;
+                    if (q == Quaternion.identity) firstScore = score;
+                    if (score < bestScore - 1e-5f) { bestScore = score; best = w.localRotation; bestC = ctr; }
+                }
+                w.localRotation = best;
+                w.position += visual.TransformVector(wantC - bestC);
+                if (Quaternion.Angle(best, baseRot) > 1f)
+                    Debug.Log($"[ButcherHero] {name}/{fit.weapon}: chỉnh vũ khí xoay {Quaternion.Angle(best, baseRot):0}° (lệch {firstScore:0.00} -> {bestScore:0.00})");
+            }
+        }
+
         /// <summary>Áp lại hệ số scale (RpgScaleSettings) cho mọi model đang có trong scene.</summary>
         public static void ApplyScaleSettings()
         {
@@ -345,6 +431,18 @@ namespace ButcherHero.Playtest.Rpg
         }
 
         public float Length(string clip) => Has(clip) ? _anim[_clips[clip]].length : 0f;
+
+        /// <summary>Đặt tư thế tức thì theo khung đầu của clip (dùng để đo/căn vũ khí lúc spawn).</summary>
+        public void SamplePose(string clip, float time = 0f)
+        {
+            if (!Has(clip)) return;
+            var st = _anim[_clips[clip]];
+            bool wasEnabled = st.enabled;
+            float wasWeight = st.weight, wasTime = st.time;
+            st.enabled = true; st.weight = 1f; st.time = time;
+            _anim.Sample();
+            st.enabled = wasEnabled; st.weight = wasWeight; st.time = wasTime;
+        }
 
         /// <summary>Đổi clip nền (Idle/Running/Walking...). Không cắt ngang clip một lần.</summary>
         public void Loco(string clip, float speed = 1f, float fade = 0.15f)
