@@ -256,12 +256,7 @@ namespace ButcherHero.Playtest.Rpg
                 if (GUI.Button(new Rect(bx, by + i * (bh + gap), bw, bh), txt, _bigBtn)) _panel = _panel == panels[i] ? Panel.None : panels[i];
             }
             float y2 = by + labels.Length * (bh + gap) + 10;
-            if (GUI.Button(new Rect(bx, y2, bw, 54), _auto ? "<b>AUTO: ON</b>" : "AUTO: OFF", _bigBtn)) _auto = !_auto;
-            if (BossReady && GUI.Button(new Rect(bx, y2 + 62, bw, 64), "<b><color=#FF6B5B>ĐÁNH BOSS</color></b>", _bigBtn))
-            {
-                _hero.root.position = GatePos + new Vector3(0, 0, -4f);
-                StartBoss();
-            }
+            if (BossReady) Shadow(new Rect(bx - 60, y2, bw + 60, 80), "<b><color=#FF6B5B>Boss sẵn sàng!\nĐi tới Cổng đỏ</color></b>", _small, TextAnchor.MiddleCenter);
         }
 
         /// <summary>Ô vũ khí theo 08_hero_stats_spec slots.weapon (start/max/unlock_map).</summary>
@@ -440,7 +435,6 @@ namespace ButcherHero.Playtest.Rpg
         private void DrawSettingsPanel()
         {
             GUILayout.Label("<b>CÀI ĐẶT / DEBUG</b>", _title);
-            _sim.Save.autoBoss = GUILayout.Toggle(_sim.Save.autoBoss, " Auto: tự đi đánh Boss khi đủ kills", GUILayout.Height(40));
             _sim.Save.autoAdvance = GUILayout.Toggle(_sim.Save.autoAdvance, " Tự sang đảo mới sau khi thắng Boss", GUILayout.Height(40));
             GUILayout.BeginHorizontal();
             GUILayout.Label("Tốc độ game:", _small, GUILayout.Width(170));
@@ -458,7 +452,7 @@ namespace ButcherHero.Playtest.Rpg
             GUILayout.Space(10);
             foreach (var l in ConfigValidator.ValidateDatabase(database))
                 GUILayout.Label(l.StartsWith("[PASS]") ? $"<size=14><color=#7CFC8A>{l}</color></size>" : $"<size=14><color=#FF8A80>{l}</color></size>", _small);
-            GUILayout.Label($"<size=14>Data: {(GameDatabaseLoader.LoadedFromGeneratedAsset ? "Generated .asset" : "JSON in-memory")} | WASD/joystick di chuyển, lăn chuột zoom</size>", _small);
+            GUILayout.Label($"<size=14>Data: {(GameDatabaseLoader.LoadedFromGeneratedAsset ? "Generated .asset" : "JSON in-memory")} | WASD/joystick di chuyển (hero tự vung vũ khí khi quái trong tầm), lăn chuột zoom</size>", _small);
         }
 
         private static GearSlot SlotOf(string id)

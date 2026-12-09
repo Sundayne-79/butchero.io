@@ -25,7 +25,6 @@ namespace ButcherHero.Playtest.Rpg
         public float aggroRange = 8f;
         public float leashRange = 16f;
         public int hiddenChestKeys = 3;
-        public float autoIdleDelaySec = 1.2f;
         public Vector3 cameraOffset = new Vector3(0, 13f, -10f);
 
         // state
@@ -47,8 +46,6 @@ namespace ButcherHero.Playtest.Rpg
         private Transform _gateRing;
         private RpgEnemy _boss;
         private float _bossElapsed;
-        private float _idleTimer;
-        private bool _auto = true;
         private float _zoom = 1f;
         private float _autosave;
         private int _builtIsland = -1;
@@ -412,7 +409,6 @@ namespace ButcherHero.Playtest.Rpg
             var st = _sim.Stats;
             Vector2 input = ReadMoveInput();
             bool manual = input.sqrMagnitude > 0.01f;
-            _idleTimer = manual ? 0f : _idleTimer + dt;
 
             // ---------- hero
             bool moving = false;
@@ -432,8 +428,8 @@ namespace ButcherHero.Playtest.Rpg
                 _sim.HeroHp = Math.Min(st.maxHp, _sim.HeroHp + st.regenPerSec * dt);
                 float speed = database.heroStats.base_profile.base_move_speed_mps * 1.3f;
                 Vector3 move = Vector3.zero;
+                // Chỉ người chơi điều khiển di chuyển (WASD / joystick). Hero chỉ tự vung vũ khí khi quái trong tầm.
                 if (manual) move = new Vector3(input.x, 0, input.y);
-                else if (_auto && _idleTimer > autoIdleDelaySec) move = AutoMoveDir(st);
                 if (move.sqrMagnitude > 0.001f)
                 {
                     moving = true;
@@ -531,32 +527,6 @@ namespace ButcherHero.Playtest.Rpg
 
             _autosave += Time.unscaledDeltaTime;
             if (_autosave > 10f) { _autosave = 0f; WriteSave(); }
-        }
-
-        private Vector3 AutoMoveDir(HeroStats st)
-        {
-            Vector3 hp = _hero.root.position;
-            Vector3 goal;
-            if (_boss != null) goal = _boss.root.position;
-            else if (BossReady && _sim.Save.autoBoss) goal = GatePos;
-            else
-            {
-                var chest = _chests.Where(c => !c.opened).OrderBy(c => Vector3.Distance(c.root.position, hp)).FirstOrDefault();
-                var near = NearestEnemy(hp, 999f);
-                if (chest != null && (near == null || Vector3.Distance(chest.root.position, hp) < Vector3.Distance(near.root.position, hp) * 0.7f)) goal = chest.root.position;
-                else if (near != null) goal = near.root.position;
-                else return Vector3.zero;
-            }
-            // né vùng đỏ
-            foreach (var t in _telegraphs)
-            {
-                var d = hp - t.center; d.y = 0;
-                if (d.magnitude < t.radius + 0.8f) return (d.sqrMagnitude < 0.01f ? Vector3.right : d.normalized);
-            }
-            var dir = goal - hp; dir.y = 0;
-            float stop = _hero.target != null ? 0f : 1.2f;
-            if (_hero.target != null && (_boss == null || Vector3.Distance(_boss.root.position, hp) < 3f)) return Vector3.zero;
-            return dir.magnitude > stop ? dir.normalized : Vector3.zero;
         }
 
         private RpgEnemy NearestEnemy(Vector3 p, float maxDist)

@@ -13,10 +13,10 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 - Bảng số liệu cũ (debug cân bằng): **Butcher Hero → Playtest → Balance Debug**.
 
 ### Bản 3D góc nhìn từ trên (`Scripts/Runtime/Rpg/`)
-- Điều khiển: WASD/phím mũi tên, hoặc kéo joystick ở nửa dưới bên trái màn hình (chuột/cảm ứng). Lăn chuột để zoom. AUTO bật sẵn: đứng yên 1.2s thì hero tự đi đánh quái, nhặt rương ẩn và tới cổng boss.
+- Điều khiển: WASD/phím mũi tên, hoặc kéo joystick ở nửa dưới bên trái màn hình (chuột/cảm ứng). Lăn chuột để zoom. Hero chỉ di chuyển theo người chơi; khi quái vào tầm thì tự vung vũ khí.
 - Đảo: 17 biome dựng bằng khối hình (placeholder), màu và vật trang trí riêng mỗi đảo. Rương ẩn đúng số `hidden_chests`, mở được +3 Keys (lưu theo save).
 - Quái: lấy từ `representative_enemies` của đảo (HP/ATK thật, cooldown spawner), hình và hành vi theo archetype: Resource đứng yên, Swarm nhanh, Tank chậm, Ranged bắn đạn, Elite có đòn vùng đỏ. AI tuần tra, đuổi theo, về chỗ cũ khi bị kéo xa, hồi máu anti-cheese 5%/s sau 5s.
-- Gate Boss: hạ 10 quái, tới **Cổng đỏ** (hoặc bấm ĐÁNH BOSS). Boss cứ 2 đòn tung 1 đòn **vùng đỏ cảnh báo** (x`boss_telegraph_mult`) có thể né. Giới hạn thời gian theo TTK x3. Thắng thì mở đảo mới, hero to dần theo `visual_scale`.
+- Gate Boss: hạ 10 quái rồi tự đi tới **Cổng đỏ**. Boss cứ 2 đòn tung 1 đòn **vùng đỏ cảnh báo** (x`boss_telegraph_mult`) có thể né. Giới hạn thời gian theo TTK x3. Thắng thì mở đảo mới, hero to dần theo `visual_scale`.
 - HUD: minimap, thanh máu, boss bar, thanh ô vũ khí khóa theo `slots.weapon.unlock_map`, bảng Nâng cấp / Rương (gacha 25 cấp + pity) / Túi đồ / Bản đồ (đi đảo) / Cài đặt (tốc độ x1-x3, cheat, reset, validator).
 - Thay art thật: sửa các hàm `Build*` trong `RpgArt.cs`.
 
