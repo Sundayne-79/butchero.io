@@ -294,7 +294,7 @@ namespace ButcherHero.Playtest.Rpg
         }
 
         /// <summary>Tint cho cây/đá theo kiểu đảo (băng xanh lạnh, dung nham cháy sém, kẹo hồng...).</summary>
-        private static Color DecorTint(int kind)
+        public static Color DecorTint(int kind)
         {
             switch (kind)
             {
@@ -314,14 +314,40 @@ namespace ButcherHero.Playtest.Rpg
             var set = DecorSet(b.decorKind);
             var pick = set[rng.Next(set.Length)];
             if (!RpgModels.Has(pick.model)) return null;
-            var root = new GameObject("Decor " + pick.model).transform;
-            root.SetParent(parent, false);
-            root.localPosition = pos;
-            root.localRotation = Quaternion.Euler(0, (float)rng.NextDouble() * 360f, 0);
+            float rot = (float)rng.NextDouble() * 360f;
             float h = RpgModels.NativeHeight(pick.model) * pick.scale * (0.85f + (float)rng.NextDouble() * 0.3f);
-            var mat = RpgModels.Toon(DecorTint(b.decorKind), 0.025f, pick.wind);
-            RpgModels.Spawn(pick.model, root, h, mat);
-            if (pick.model.Contains("torch") || pick.model.Contains("candle"))
+            var d = new RpgPlacedData { model = pick.model, group = RpgPlaced.GroupDecor, position = pos, rotationY = rot, height = h, scale = 1f, wind = pick.wind };
+            var t = PlaceModel(b, parent, d, torchLights);
+            return t != null ? t.gameObject : null;
+        }
+
+        /// <summary>Gió mặc định theo loại model (khi thêm vật mới bằng Map Editor).</summary>
+        public static float DefaultWind(string model)
+        {
+            if (string.IsNullOrEmpty(model)) return 0f;
+            if (model.Contains("Grass") || model.Contains("Flover") || model.Contains("Bush")) return 0.8f;
+            if (model.Contains("Tree")) return 0.6f;
+            if (model.Contains("Mushroom")) return 0.25f;
+            if (model.Contains("banner")) return 0.4f;
+            return 0f;
+        }
+
+        /// <summary>
+        /// Đặt 1 đồ vật theo dữ liệu (dùng chung cho map ngẫu nhiên và bố cục tự sắp xếp):
+        /// model + đuốc (nếu có) + MeshCollider + RpgPlaced để Map Editor đọc lại.
+        /// </summary>
+        public static Transform PlaceModel(BiomeStyle b, Transform parent, RpgPlacedData d, List<Light> torchLights)
+        {
+            if (d == null || !RpgModels.Has(d.model)) return null;
+            var root = new GameObject("Decor " + d.model).transform;
+            root.SetParent(parent, false);
+            root.localPosition = d.position;
+            root.localRotation = Quaternion.Euler(0, d.rotationY, 0);
+            root.localScale = Vector3.one * (d.scale > 0.01f ? d.scale : 1f);
+            float h = d.height > 0.01f ? d.height : RpgModels.NativeHeight(d.model);
+            Color tint = d.group == RpgPlaced.GroupCamp ? Color.white : DecorTint(b.decorKind);
+            RpgModels.Spawn(d.model, root, h, RpgModels.Toon(tint, 0.025f, d.wind));
+            if (d.model.Contains("torch") || d.model.Contains("candle"))
             {
                 var lgo = new GameObject("Flame");
                 lgo.transform.SetParent(root, false);
@@ -334,7 +360,13 @@ namespace ButcherHero.Playtest.Rpg
                 l.shadows = LightShadows.None;
                 torchLights?.Add(l);
             }
-            return root.gameObject;
+            var tag = root.gameObject.AddComponent<RpgPlaced>();
+            tag.model = d.model;
+            tag.group = d.group;
+            tag.height = h;
+            tag.wind = d.wind;
+            if (!d.model.StartsWith("n_Grass")) RpgCollision.AddColliders(root);
+            return root;
         }
 
         /// <summary>Cỏ/hoa nhỏ rải trên mặt đảo (có gió), chỉ ở đảo thiên nhiên.</summary>

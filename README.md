@@ -34,6 +34,24 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 - Đồ họa học theo prototype web "Glutton Hook": shader toon 4 bậc + viền đen + rim light, mặt trời ấm + đèn viền tím, sương mù màu biển, vignette. Hero và quái là model riêng có animation (chạy, chém, trúng đòn, chết, ăn mừng); hero vừa chạy vừa chém (animation nửa thân trên).
 - Thiếu model hoặc project chạy URP thì game tự quay về hình khối cũ (`RpgArt.Build*`).
 - Hướng mặt nhân vật: lúc spawn, game đo hướng mũi chân (xương foot -> toe) của rig rồi xoay model cho mũi chân chỉ đúng chiều di chuyển. Console in góc dò được cho từng model. Muốn ép tay thì đặt `RpgModels.CharacterYawOverride`.
+- **Va chạm đồ vật:**
+  - Cây, đá, đạo cụ, rương ẩn và cột cổng boss được gắn MeshCollider theo đúng mesh. Cỏ nhỏ không có collider.
+  - Hero và quái không đi xuyên qua được, mà trượt dọc theo vật cản.
+  - Vật thấp hơn 0.2 m không chặn.
+  - Model import với Read/Write bật (`ButcherHeroModelPostprocessor`), để MeshCollider chạy được trong bản build.
+- **Map Editor** (menu **Butcher Hero → Art → Map Editor (sắp xếp map)**): tự sắp xếp map cho từng đảo.
+  1. Bấm Play, mở tool, bật "Dừng gameplay khi sửa". Quái sẽ đứng yên và save không bị ghi.
+  2. Trong Scene, click chọn vật (chọn cả vật, không chỉ mesh con) rồi chỉnh:
+     - W kéo, E xoay, R scale.
+     - Delete xoá, Ctrl+D nhân bản.
+     - Rương ẩn kéo được nhưng không xoá được.
+  3. Thêm vật mới: chọn id trong danh sách, chỉnh chiều cao, rồi bấm "Thêm … vào giữa Scene view".
+  4. Scene hiện đường mòn (vàng), bãi quái (đỏ), cổng boss (tím), vòng hồi máu (xanh). Vật chắn đường hoặc bãi có khung đỏ.
+  5. Bấm **Lưu bố cục đảo N** để ghi `Assets/ButcherHeroPlaytest/Resources/ButcherHero/MapLayouts/Island_N.asset`.
+  - Đảo có file bố cục sẽ dùng bố cục đó thay cho cây/đá/đạo cụ quanh bãi rải ngẫu nhiên.
+  - Bấm "Xoá bố cục đã lưu" để quay về bố cục ngẫu nhiên.
+  - Ô "Sang đảo" và các nút ◀ ▶ đổi đảo để sửa.
+  - Đường mòn, vị trí bãi quái và cổng vẫn lấy từ master sheet.
 - **Scale & Light Tool** (menu **Butcher Hero → Art → Scale & Light Tool**):
   - Tab **Scale từng model**: chọn đúng id (danh sách, ô lọc, hoặc click đồ vật trong Scene để tool tự nhận id). Xem chiều cao và tỉ lệ so với hero, chỉnh "Scale riêng" hoặc "Đặt theo tỉ lệ hero". Nút "So sánh với hero" dựng hero + model đó cạnh nhau kèm thước 6 m (ngoài đảo, không lưu vào scene). "Hàng tất cả model" xếp mọi model thành 1 hàng.
   - Tab **Scale theo nhóm**: đồ vật chung, cây, đá, bụi cỏ, thùng/rương, cột/tường, hero, quái.

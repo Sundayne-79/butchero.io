@@ -10,6 +10,9 @@ namespace ButcherHero.Art.Editor
     {
         private const string Folder = "ButcherHeroArt/Models/";
 
+        // tăng số này khi đổi thiết lập import để Unity tự import lại model
+        public override uint GetVersion() => 2;
+
         private bool Mine => assetPath.Replace('\\', '/').Contains(Folder) && assetPath.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase);
 
         private void OnPreprocessModel()
@@ -25,7 +28,8 @@ namespace ButcherHero.Art.Editor
             mi.importVisibility = false;
             mi.materialImportMode = ModelImporterMaterialImportMode.None;
             mi.importNormals = ModelImporterNormals.Import;
-            mi.isReadable = false;
+            // Read/Write bật: MeshCollider tạo lúc chạy (RpgCollision) cần đọc được mesh trong bản build.
+            mi.isReadable = true;
             mi.importAnimation = true;
             mi.animationType = ModelImporterAnimationType.Legacy;
             mi.generateAnimations = ModelImporterGenerateAnimations.GenerateAnimations;

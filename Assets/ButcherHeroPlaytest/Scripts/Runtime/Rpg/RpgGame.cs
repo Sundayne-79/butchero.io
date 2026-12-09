@@ -66,6 +66,36 @@ namespace ButcherHero.Playtest.Rpg
 
         public PlaytestSimulation Sim => _sim;
 
+        // ---------- Map Editor (Butcher Hero > Art > Map Editor)
+        private RpgMapLayout _layout;
+        /// <summary>Đang sửa map: dừng quái/hero, không ghi save.</summary>
+        [NonSerialized] public bool editorFreeze;
+        [NonSerialized] public bool editorNoSave;
+        public Transform World => _world;
+        public IslandPlan CurrentPlan => _plan;
+        public int BuiltIslandId => _builtIsland;
+        public BiomeStyle CurrentBiome => _biome;
+        public List<Light> TorchLights => _torchLights;
+        public RpgMapLayout CurrentLayout => _layout;
+
+        /// <summary>Xem/sửa đảo bất kỳ trong Editor (không ghi save trong phiên Play này).</summary>
+        public void EditorShowIsland(int islandId)
+        {
+            if (_sim == null) return;
+            editorNoSave = true;
+            if (_boss != null) EndBoss(false);
+            _sim.Save.currentIsland = Mathf.Clamp(islandId, 1, _sim.MaxIsland);
+            BuildIsland();
+        }
+
+        /// <summary>Dựng lại đảo hiện tại (đọc lại bố cục đã lưu).</summary>
+        public void EditorRebuild()
+        {
+            if (_sim == null) return;
+            if (_boss != null) EndBoss(false);
+            BuildIsland();
+        }
+
         // ===================================================== LIFECYCLE
         private void Start()
         {
@@ -132,7 +162,7 @@ namespace ButcherHero.Playtest.Rpg
 
         private void WriteSave()
         {
-            if (_sim == null) return;
+            if (_sim == null || editorNoSave) return;
             _sim.Save.lastSaveUtcTicks = DateTime.UtcNow.Ticks;
             PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(_sim.Save));
             PlayerPrefs.Save();
@@ -188,6 +218,7 @@ namespace ButcherHero.Playtest.Rpg
             var rng = new System.Random(isl.island_id * 7919);
             _plan = _sim.Plan;
             _sim.EnsureCampProgress();
+            _layout = RpgMapLayout.Load(isl.island_id);
 
             bool models = RpgModels.Available;
             _theme = RpgLook.ForIsland(isl.island_id, _biome);
@@ -225,26 +256,35 @@ namespace ButcherHero.Playtest.Rpg
 
             if (!models) BuildPathPrimitives();
 
-            // trang trí: dày hơn ở mép đảo, tránh đường mòn, bãi quái, cổng và vòng hồi máu
-            int decor = Mathf.RoundToInt(IslandRadius * 1.7f);
-            for (int i = 0, tries = 0; i < decor && tries < decor * 6; tries++)
+            bool useLayout = models && _layout != null;
+            if (useLayout)
             {
-                var p = RandomOnIsland(rng, 4f, IslandRadius - 1.5f);
-                if (_plan.IsBusy(p.x, p.z, 0.5f)) continue;
-                i++;
-                if (RpgArt.BuildDecorModel(_biome, _world, p, rng, _torchLights) == null) RpgArt.BuildDecor(_biome, _world, p, rng);
+                // bố cục tự sắp xếp (Map Editor): thay cho trang trí ngẫu nhiên + đạo cụ quanh bãi
+                foreach (var d in _layout.objects) RpgArt.PlaceModel(_biome, _world, d, _torchLights);
             }
-            if (models) RpgArt.BuildGroundCover(_biome, _theme, _world, rng, IslandRadius, Mathf.RoundToInt(IslandRadius * 3.2f), p => _plan.PathDistance(p.x, p.z) < _plan.pathWidth * 0.6f);
+            else
+            {
+                // trang trí: dày hơn ở mép đảo, tránh đường mòn, bãi quái, cổng và vòng hồi máu
+                int decor = Mathf.RoundToInt(IslandRadius * 1.7f);
+                for (int i = 0, tries = 0; i < decor && tries < decor * 6; tries++)
+                {
+                    var p = RandomOnIsland(rng, 4f, IslandRadius - 1.5f);
+                    if (_plan.IsBusy(p.x, p.z, 0.5f)) continue;
+                    i++;
+                    if (RpgArt.BuildDecorModel(_biome, _world, p, rng, _torchLights) == null) RpgArt.BuildDecor(_biome, _world, p, rng);
+                }
+            }
+            if (models && (!useLayout || _layout.keepGroundCover)) RpgArt.BuildGroundCover(_biome, _theme, _world, rng, IslandRadius, Mathf.RoundToInt(IslandRadius * 3.2f), p => _plan.PathDistance(p.x, p.z) < _plan.pathWidth * 0.6f);
 
             BuildGate(isl);
             BuildRegenCircle();
-            foreach (var c in _plan.camps) BuildCamp(c, rng);
+            foreach (var c in _plan.camps) BuildCamp(c, rng, !useLayout);
 
             // rương ẩn = hidden_chests của đảo, giấu sát mép đảo, xa đường mòn
             for (int i = 0; i < _plan.chestSpots.Count; i++)
             {
                 string id = $"{isl.island_id}_{i}";
-                var p = V(_plan.chestSpots[i]);
+                var p = useLayout && i < _layout.chestSpots.Count ? _layout.chestSpots[i] : V(_plan.chestSpots[i]);
                 var root = new GameObject($"HiddenChest {id}").transform;
                 root.SetParent(_world, false);
                 root.position = p;
@@ -260,6 +300,9 @@ namespace ButcherHero.Playtest.Rpg
                     RpgArt.Prim(PrimitiveType.Cube, lidPivot, new Vector3(0, 0.12f, 0.37f), new Vector3(1.15f, 0.25f, 0.8f), new Color(0.45f, 0.27f, 0.12f));
                 }
                 else lidPivot = modelLid;
+                var chestTag = root.gameObject.AddComponent<RpgPlaced>();
+                chestTag.model = "p_chest"; chestTag.group = RpgPlaced.GroupChest; chestTag.chestIndex = i;
+                RpgCollision.AddColliders(root);
                 bool opened = _sim.Save.openedHiddenChests.Contains(id);
                 var chest = new RpgHiddenChest { root = root, lid = lidPivot, lidBase = lidPivot.localRotation, id = id, opened = opened, openT = opened ? 1f : 0f };
                 if (opened) lidPivot.localRotation = Quaternion.Euler(-110f, 0, 0) * chest.lidBase;
@@ -295,6 +338,7 @@ namespace ButcherHero.Playtest.Rpg
             _sim.HeroHp = _sim.Stats.maxHp;
             _cam.transform.position = heroRoot.position + cameraOffset * cameraDistanceMult;
             _cam.transform.LookAt(heroRoot.position + Vector3.up);
+            Physics.SyncTransforms();
         }
 
         private void BuildGate(IslandEntry isl)
@@ -313,6 +357,7 @@ namespace ButcherHero.Playtest.Rpg
                     pillar.SetParent(gate, false);
                     pillar.localPosition = new Vector3(x, 0, 1.5f);
                     RpgModels.Spawn("p_pillar_decorated", pillar, 4.4f, pm);
+                    RpgCollision.AddColliders(pillar);
                     var torch = new GameObject("Torch").transform;
                     torch.SetParent(gate, false);
                     torch.localPosition = new Vector3(x * 1.45f, 0, 0.6f);
@@ -372,7 +417,7 @@ namespace ButcherHero.Playtest.Rpg
         }
 
         /// <summary>Bãi quái: nền đất nện (tô trong mesh), hàng rào/đạo cụ theo vai trò, đuốc + cờ ở phía đường mòn.</summary>
-        private void BuildCamp(CampPlan c, System.Random rng)
+        private void BuildCamp(CampPlan c, System.Random rng, bool withProps = true)
         {
             var root = new GameObject($"Camp {c.index + 1} - {c.title}").transform;
             root.SetParent(_world, false);
@@ -390,7 +435,8 @@ namespace ButcherHero.Playtest.Rpg
                 case MobRole.Elite: props = new[] { "p_spikes", "p_wall_broken", "p_pillar_decorated" }; break;
                 default: props = new[] { "p_crates_stacked", "p_barrel_large", "p_barrel_small_stack" }; break;
             }
-            // vành đạo cụ quanh bãi, chừa lối vào phía đường mòn
+            // vành đạo cụ quanh bãi, chừa lối vào phía đường mòn (bố cục tự sắp xếp thì đã có sẵn trong layout)
+            if (!withProps) return;
             var toPath = V(IslandProgression.PointAt(_plan.path, c.pathT, out _, out _)) - V(c.center);
             float entry = Mathf.Atan2(toPath.z, toPath.x);
             int ringCount = 6 + (int)c.radius;
@@ -404,11 +450,11 @@ namespace ButcherHero.Playtest.Rpg
                 string m = props[rng.Next(props.Length)];
                 if (mat != null && RpgModels.Has(m))
                 {
-                    var t = new GameObject(m).transform;
-                    t.SetParent(root, false);
-                    t.localPosition = pos;
-                    t.localRotation = Quaternion.Euler(0, -a * Mathf.Rad2Deg + 90f, 0);
-                    RpgModels.Spawn(m, t, RpgModels.NativeHeight(m) * (m.StartsWith("p_wall") ? 0.7f : 0.9f), mat);
+                    RpgArt.PlaceModel(_biome, root, new RpgPlacedData
+                    {
+                        model = m, group = RpgPlaced.GroupCamp, position = pos, rotationY = -a * Mathf.Rad2Deg + 90f,
+                        height = RpgModels.NativeHeight(m) * (m.StartsWith("p_wall") ? 0.7f : 0.9f), scale = 1f,
+                    }, null);
                 }
                 else RpgArt.Prim(PrimitiveType.Cube, root, pos + Vector3.up * 0.4f, new Vector3(0.8f, 0.8f, 0.8f), Color.Lerp(_biome.groundEdge, Color.gray, 0.4f), "CampProp");
             }
@@ -423,6 +469,9 @@ namespace ButcherHero.Playtest.Rpg
                 if (mat != null && RpgModels.Has("p_torch_lit"))
                 {
                     RpgModels.Spawn("p_torch_lit", t, 1.6f, mat);
+                    var torchTag = t.gameObject.AddComponent<RpgPlaced>();
+                    torchTag.model = "p_torch_lit"; torchTag.group = RpgPlaced.GroupCamp; torchTag.height = 1.6f;
+                    RpgCollision.AddColliders(t);
                     if (_torchLights.Count < 10)
                     {
                         var l = new GameObject("Flame").AddComponent<Light>();
@@ -641,6 +690,7 @@ namespace ButcherHero.Playtest.Rpg
             float time = Time.time;
 
             if (_builtIsland != _sim.Save.currentIsland) BuildIsland();
+            if (editorFreeze) return;
             if (_pendingTravelTimer > 0f)
             {
                 _pendingTravelTimer -= dt;
@@ -680,6 +730,7 @@ namespace ButcherHero.Playtest.Rpg
                     moving = true;
                     move = Vector3.ClampMagnitude(move, 1f);
                     var p = _hero.root.position + move * speed * dt;
+                    p = RpgCollision.Resolve(p, HeroBodyRadius, 1.7f);
                     if (p.magnitude > IslandRadius - 1f) p = p.normalized * (IslandRadius - 1f);
                     _hero.root.position = p;
                     _hero.root.rotation = Quaternion.Slerp(_hero.root.rotation, Quaternion.LookRotation(move), dt * 14f);
@@ -914,6 +965,9 @@ namespace ButcherHero.Playtest.Rpg
             if (Vector3.Distance(Flat(e.root.position), Flat(_hero.root.position)) <= e.attackRange + 0.8f) DamageHero(e.atk);
         }
 
+        /// <summary>Bán kính thân hero khi va chạm với đồ vật (m).</summary>
+        private const float HeroBodyRadius = 0.4f;
+
         private void MoveEnemy(RpgEnemy e, Vector3 target, float speed, float dt, float stopDist)
         {
             var d = target - e.root.position; d.y = 0;
@@ -927,6 +981,7 @@ namespace ButcherHero.Playtest.Rpg
                 float min = 0.9f * (e.scale + o.scale) * (e.isBoss || o.isBoss ? 1.6f : 1f);
                 if (sep.magnitude < min && sep.magnitude > 0.001f) p += sep.normalized * (min - sep.magnitude) * 0.5f;
             }
+            p = RpgCollision.Resolve(p, Mathf.Clamp(0.38f * e.scale * (e.isBoss ? 1.6f : 1f), 0.25f, 1.2f), 1.5f * e.scale);
             if (p.magnitude > IslandRadius - 1f) p = p.normalized * (IslandRadius - 1f);
             if (!e.isBoss && _plan != null)
             {
