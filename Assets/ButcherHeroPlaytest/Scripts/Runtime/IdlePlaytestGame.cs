@@ -48,13 +48,14 @@ namespace ButcherHero.Playtest
                 foreach (var r in database.masterConfig.rarity_multipliers)
                     if (ColorUtility.TryParseHtmlString(r.color_hex, out var c)) _rarityColors[r.rarity] = c;
 
+                tuning = PlaytestTuning.Upgrade(tuning);
                 var save = loadSaveOnStart ? LoadSave() : null;
                 _sim = new PlaytestSimulation(database, tuning, save);
                 _sim.OnHeroHit += (d, crit) => AddFloat((crit ? "CRIT " : "") + PlaytestSimulation.Fmt(d), crit ? new Color(1f, .85f, .2f) : Color.white, true);
                 _sim.OnHeroDamaged += (d, blocked) => AddFloat((blocked ? "BLOCK " : "-") + PlaytestSimulation.Fmt(d), blocked ? new Color(.5f, .8f, 1f) : new Color(1f, .4f, .4f), false);
                 if (save != null) _sim.ApplyOfflineIncome(DateTime.UtcNow);
                 _sim.AddLog($"Data: {(GameDatabaseLoader.LoadedFromGeneratedAsset ? "Generated .asset" : "JSON in-memory")} | schema {database.schemaVersion}");
-                _sim.AddLog($"Đảo {_sim.Island.island_id}: {_sim.Island.name}. Hạ {tuning.killsToUnlockBoss} quái để gọi Gate Boss.");
+                _sim.AddLog($"Đảo {_sim.Island.island_id}: {_sim.Island.name}. Xong chỉ tiêu {_sim.Plan.camps.Count} bãi quái để gọi Gate Boss.");
             }
             catch (Exception ex)
             {
@@ -276,11 +277,12 @@ namespace ButcherHero.Playtest
 
             // Controls
             float y = r.yMax - 150;
-            int need = tuning.killsToUnlockBoss;
             bool frontier = _sim.Save.currentIsland >= _sim.Save.unlockedIsland;
+            var plan = _sim.Plan;
+            string camps = string.Join("  ", plan.camps.Select((c, i) => $"{c.mob.name} {Mathf.Min(_sim.CampKills(i), c.quota)}/{c.quota}"));
             GUI.Label(new Rect(r.x + 20, y, r.width - 40, 24),
-                $"Kills trên đảo: <b>{_sim.Save.killsOnIsland}</b>/{need}   |   Tổng kills {_sim.Save.totalKills}   |   +{PlaytestSimulation.Fmt(_sim.SoulsPerKill(_sim.Save.currentIsland))} Souls/kill", _small);
-            Bar(new Rect(r.x + 20, y + 26, r.width - 40, 10), Mathf.Clamp01(_sim.Save.killsOnIsland / (float)need), new Color(.95f, .7f, .2f));
+                $"Bãi quái: {camps}   |   Tổng kills {_sim.Save.totalKills}   |   +{PlaytestSimulation.Fmt(_sim.SoulsPerKill(_sim.Save.currentIsland))} Souls/kill", _small);
+            Bar(new Rect(r.x + 20, y + 26, r.width - 40, 10), _sim.GateOpen ? 1f : _sim.GateProgress, new Color(.95f, .7f, .2f));
 
             GUI.enabled = _sim.CanChallengeBoss;
             if (GUI.Button(new Rect(r.x + 20, y + 46, 250, 40), frontier ? "Đánh Gate Boss" : "Đánh lại Gate Boss", _btn)) _sim.StartBossFight();

@@ -118,9 +118,9 @@ namespace ButcherHero.Playtest.Rpg
         /// <summary>
         /// Mặt đảo (màu đỉnh loang 3 màu, hơi gợn) + vách đá xếp tầng strata, flat shading.
         /// </summary>
-        public static Mesh BuildIslandMesh(float radius, LookTheme t, int seed)
+        public static Mesh BuildIslandMesh(float radius, LookTheme t, int seed, System.Func<Vector3, Color, Color> paint = null)
         {
-            const int seg = 96, rings = 14;
+            const int seg = 128, rings = 24; // đủ mịn để tô đường mòn rộng ~3m
             float depth = 3.2f;
             var v = new List<Vector3>();
             var c = new List<Color>();
@@ -146,6 +146,7 @@ namespace ButcherHero.Playtest.Rpg
                 Color col = Color.Lerp(t.cA, t.cB, Mathf.SmoothStep(0.25f, 0.75f, n1));
                 col = Color.Lerp(col, t.top, 0.35f);
                 if (n2 > 0.68f) col = Color.Lerp(col, t.cY, 0.6f);
+                if (paint != null) col = paint(p, col);
                 return col;
             }
 

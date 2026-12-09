@@ -11,24 +11,39 @@ namespace ButcherHero.Playtest
     [Serializable]
     public class PlaytestTuning
     {
+        /// <summary>Tăng khi đổi giá trị mặc định: scene cũ đã serialize tuning cũ sẽ tự reset về bộ mới.</summary>
+        public const int CurrentVersion = 2;
+        [HideInInspector] public int dataVersion;
+
+        /// <summary>Trả về tuning hiện tại, hoặc bộ mặc định mới nếu tuning trong scene là bản cũ.</summary>
+        public static PlaytestTuning Upgrade(PlaytestTuning t)
+        {
+            if (t != null && t.dataVersion >= CurrentVersion) return t;
+            return new PlaytestTuning { dataVersion = CurrentVersion };
+        }
+
+        // Cân bằng pacing bằng Tools/ConfigHarness (bot 26h) so với mốc master sheet: đảo 4 ~2h, đảo 9 ~4.7h, đảo 17 ~20h.
         [Header("Upgrade (Souls)")]
         public float upgradeBaseCost = 10f;
         public float upgradeCostGrowth = 1.22f;
         public float upgradeStatGrowth = 1.15f;
 
         [Header("Rewards")]
-        public float soulsPerKillBase = 3f;
+        public float soulsPerKillBase = 1f;
         public float soulsPerKillIslandGrowth = 2.0f;
         public float bossSoulsMult = 20f;
-        [Range(0f, 1f)] public float keyDropChance = 0.2f;
-        public int bossKeyReward = 5;
-        public int chestsPerChestLevel = 5;
+        [Range(0f, 1f)] public float keyDropChance = 0.08f;
+        public int bossKeyReward = 2;
+        public int chestsPerChestLevel = 15;
         public float duplicateSharpenBonus = 0.10f;
 
         [Header("Combat")]
+        [Tooltip("Chỉ dùng khi đảo không có kế hoạch bãi quái (fallback). Bình thường Cổng Boss mở khi xong chỉ tiêu mọi bãi.")]
         public int killsToUnlockBoss = 10;
+        [Tooltip("Nhân CD spawner của sheet cho bản chơi (nhỏ hơn = quái hồi nhanh hơn). Dùng chung cho RPG 3D và bot mô phỏng.")]
+        public float spawnCooldownScale = 0.3f;
         public float mobAttackIntervalSec = 1.2f;
-        public float bossTimeLimitMult = 3f;
+        public float bossTimeLimitMult = 2f;
         public float respawnDelaySec = 3f;
         public float mobSpawnDelaySec = 0.35f;
         [Range(0f, 1f)] public float blockReduction = 0.5f;
@@ -57,6 +72,8 @@ namespace ButcherHero.Playtest
         public int armorLevel;
         public int killsOnIsland;
         public int totalKills;
+        public int campIsland;                              // đảo mà campKills đang tính
+        public List<int> campKills = new List<int>();       // tiến độ chỉ tiêu từng bãi (IslandProgression)
         public int chestsOpened;
         public string weaponId = "WPN_01";
         public string helmetId = "HLM_01";
@@ -77,6 +94,9 @@ namespace ButcherHero.Playtest
     {
         public EnemyKind kind;
         public string name;
+        public int camp = -1;
+        public float soulMult = 1f;
+        public float keyChanceMult = 1f;
         public double maxHp;
         public double hp;
         public double atk;
@@ -365,24 +385,98 @@ namespace ButcherHero.Playtest
         }
 
         // ===================================================== ISLAND / ENEMY FLOW
+        public IslandPlan Plan => IslandProgression.Get(Db, Save.currentIsland);
+
+        /// <summary>Đảm bảo campKills khớp đảo hiện tại.</summary>
+        public void EnsureCampProgress()
+        {
+            int n = Plan.camps.Count;
+            if (Save.campKills == null) Save.campKills = new List<int>();
+            if (Save.campIsland != Save.currentIsland) { Save.campKills.Clear(); Save.campIsland = Save.currentIsland; }
+            while (Save.campKills.Count < n) Save.campKills.Add(0);
+        }
+
+        public int CampKills(int camp)
+        {
+            EnsureCampProgress();
+            return camp >= 0 && camp < Save.campKills.Count ? Save.campKills[camp] : 0;
+        }
+
+        public bool CampDone(int camp) => CampKills(camp) >= Plan.camps[camp].quota;
+
+        /// <summary>Đảo đã hạ boss trước đó: cổng luôn mở. Đảo mới: phải xong chỉ tiêu mọi bãi.</summary>
+        public bool GateOpen
+        {
+            get
+            {
+                if (Save.currentIsland < Save.unlockedIsland) return true;
+                var plan = Plan;
+                if (plan.camps.Count == 0) return Save.killsOnIsland >= Tuning.killsToUnlockBoss;
+                for (int i = 0; i < plan.camps.Count; i++) if (!CampDone(i)) return false;
+                return true;
+            }
+        }
+
+        /// <summary>Tổng tiến độ chỉ tiêu (0..1) cho HUD.</summary>
+        public float GateProgress
+        {
+            get
+            {
+                var plan = Plan;
+                int total = plan.TotalQuota;
+                if (total <= 0) return Math.Min(1f, Save.killsOnIsland / (float)Math.Max(1, Tuning.killsToUnlockBoss));
+                int done = 0;
+                for (int i = 0; i < plan.camps.Count; i++) done += Math.Min(CampKills(i), plan.camps[i].quota);
+                return done / (float)total;
+            }
+        }
+
+        private int _farmCamp;
+
+        /// <summary>Bot: đánh bãi chưa xong theo thứ tự; xong hết thì xoay vòng các bãi để farm.</summary>
         public void SpawnMob()
         {
             var isl = Island;
+            var plan = Plan;
+            EnsureCampProgress();
+            int camp = -1;
+            for (int i = 0; i < plan.camps.Count; i++) if (!CampDone(i)) { camp = i; break; }
+            if (camp < 0 && plan.camps.Count > 0) { camp = _farmCamp % plan.camps.Count; _farmCamp++; }
+            if (camp < 0)
+            {
+                Enemy = new EnemyState
+                {
+                    kind = EnemyKind.Mob, name = $"{isl.name} Mob", maxHp = isl.mob_hp, hp = isl.mob_hp, atk = isl.mob_atk,
+                    attackInterval = Tuning.mobAttackIntervalSec, attackTimer = Tuning.mobAttackIntervalSec
+                };
+                return;
+            }
+            var m = plan.camps[camp].mob;
             Enemy = new EnemyState
             {
                 kind = EnemyKind.Mob,
-                name = $"{isl.name} Mob",
-                maxHp = isl.mob_hp,
-                hp = isl.mob_hp,
-                atk = isl.mob_atk,
-                attackInterval = Tuning.mobAttackIntervalSec,
-                attackTimer = Tuning.mobAttackIntervalSec
+                name = m.name,
+                camp = camp,
+                soulMult = m.soulMult,
+                keyChanceMult = m.keyChanceMult,
+                maxHp = m.hp,
+                hp = m.hp,
+                atk = m.atk,
+                attackInterval = m.attackInterval,
+                attackTimer = m.attackInterval
             };
-            var rep = Db.enemiesBestiary != null ? Db.enemiesBestiary.representative_enemies.Find(e => e.island_id == isl.island_id) : null;
-            if (rep != null) Enemy.name = rep.name;
         }
 
-        public bool CanChallengeBoss => !InBossFight && !HeroDead && Save.killsOnIsland >= Tuning.killsToUnlockBoss;
+        /// <summary>Thời gian chờ quái kế (xấp xỉ thông lượng spawner của bãi trong bản 3D).</summary>
+        public float NextSpawnDelay(int camp)
+        {
+            var plan = Plan;
+            if (camp < 0 || camp >= plan.camps.Count) return Tuning.mobSpawnDelaySec;
+            var c = plan.camps[camp];
+            return Math.Max(Tuning.mobSpawnDelaySec, c.mob.spawnCdSec * Tuning.spawnCooldownScale / Math.Max(1, c.spawners));
+        }
+
+        public bool CanChallengeBoss => !InBossFight && !HeroDead && GateOpen;
 
         public void StartBossFight()
         {
@@ -411,6 +505,7 @@ namespace ButcherHero.Playtest
             if (islandId == Save.currentIsland) return;
             Save.currentIsland = islandId;
             Save.killsOnIsland = 0;
+            EnsureCampProgress();
             MarkStatsDirty();
             HeroHp = Stats.maxHp;
             RespawnTimer = 0;
@@ -457,17 +552,25 @@ namespace ButcherHero.Playtest
         }
 
         /// <summary>Thưởng hạ 1 quái. soulMult theo loại quái. Trả về souls nhận.</summary>
-        public double GrantMobKill(float soulMult, out bool keyDropped)
+        public double GrantMobKill(float soulMult, out bool keyDropped, int camp = -1, float keyChanceMult = 1f)
         {
             var isl = Island;
+            bool wasOpen = GateOpen;
             Save.killsOnIsland++;
             Save.totalKills++;
+            EnsureCampProgress();
+            if (camp >= 0 && camp < Save.campKills.Count)
+            {
+                Save.campKills[camp]++;
+                var c = Plan.camps[camp];
+                if (Save.campKills[camp] == c.quota) AddLog($"[CAMP] Xong {c.title}: {c.Objective}");
+            }
             double souls = Math.Max(1, Math.Round(SoulsPerKill(isl.island_id) * soulMult));
             Save.souls += souls;
-            keyDropped = _rng.NextDouble() < Tuning.keyDropChance;
+            keyDropped = _rng.NextDouble() < Math.Min(1f, Tuning.keyDropChance * keyChanceMult);
             if (keyDropped) Save.chestKeys++;
-            if (Save.killsOnIsland == Tuning.killsToUnlockBoss && isl.island_id >= Save.unlockedIsland)
-                AddLog($"[BOSS] Gate Boss đảo {isl.island_id} đã sẵn sàng!");
+            if (!wasOpen && GateOpen)
+                AddLog($"[BOSS] Gate Boss đảo {isl.island_id} đã sẵn sàng! Tới Cổng đỏ phía bắc.");
             return souls;
         }
 
@@ -544,9 +647,9 @@ namespace ButcherHero.Playtest
                 if (Enemy.hp <= 0) { OnEnemyKilled(); return; }
             }
 
-            // Enemy attack
+            // Enemy attack (node tài nguyên atk 0 không đánh)
             Enemy.attackTimer -= dt;
-            if (Enemy.attackTimer <= 0f)
+            if (Enemy.atk > 0 && Enemy.attackTimer <= 0f)
             {
                 Enemy.attackTimer += Enemy.attackInterval;
                 double dmg = ComputeDamageTaken(Enemy.atk, out bool blocked);
@@ -582,9 +685,10 @@ namespace ButcherHero.Playtest
                 return;
             }
 
-            GrantMobKill(1f, out _);
+            int camp = Enemy.camp;
+            GrantMobKill(Enemy.soulMult, out _, camp, Enemy.keyChanceMult);
             Enemy = null;
-            SpawnTimer = Tuning.mobSpawnDelaySec;
+            SpawnTimer = NextSpawnDelay(camp);
         }
 
         private void OnHeroDied()

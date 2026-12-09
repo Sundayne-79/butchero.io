@@ -338,7 +338,7 @@ namespace ButcherHero.Playtest.Rpg
         }
 
         /// <summary>Cỏ/hoa nhỏ rải trên mặt đảo (có gió), chỉ ở đảo thiên nhiên.</summary>
-        public static void BuildGroundCover(BiomeStyle b, LookTheme t, Transform parent, System.Random rng, float islandRadius, int count)
+        public static void BuildGroundCover(BiomeStyle b, LookTheme t, Transform parent, System.Random rng, float islandRadius, int count, System.Func<Vector3, bool> blocked = null)
         {
             if (!RpgModels.Available) return;
             switch (b.decorKind)
@@ -354,9 +354,11 @@ namespace ButcherHero.Playtest.Rpg
                 string m = cover[rng.Next(cover.Length)];
                 if (!RpgModels.Has(m)) continue;
                 double a = rng.NextDouble() * System.Math.PI * 2, r = 3 + rng.NextDouble() * (islandRadius - 4);
+                var pos = new Vector3((float)(System.Math.Cos(a) * r), 0, (float)(System.Math.Sin(a) * r));
+                if (blocked != null && blocked(pos)) continue;
                 var root = new GameObject(m).transform;
                 root.SetParent(parent, false);
-                root.localPosition = new Vector3((float)(System.Math.Cos(a) * r), 0, (float)(System.Math.Sin(a) * r));
+                root.localPosition = pos;
                 root.localRotation = Quaternion.Euler(0, (float)rng.NextDouble() * 360f, 0);
                 float h = (m.StartsWith("n_Grass") ? 0.45f : 0.6f) * (0.8f + (float)rng.NextDouble() * 0.5f);
                 RpgModels.Spawn(m, root, h, m.StartsWith("n_Grass") ? grassMat : flowerMat, false);

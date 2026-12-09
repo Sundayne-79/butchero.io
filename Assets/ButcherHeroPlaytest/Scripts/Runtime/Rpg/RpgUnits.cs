@@ -110,6 +110,8 @@ namespace ButcherHero.Playtest.Rpg
         public int attackCount;
         public float deathTimer;
         public int spawnerIndex = -1;
+        public int campIndex = -1;
+        public float keyChanceMult = 1f;
 
         // model thật (null = hình khối primitive)
         public RpgAnim anim;

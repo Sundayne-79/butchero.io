@@ -197,9 +197,9 @@ namespace ButcherHero.Playtest.Rpg
             Fill(new Rect(10, 10, 360, 148), new Color(0, 0, 0, 0.45f));
             Shadow(new Rect(20, 14, 350, 34), $"<b>{isl.island_id}. {isl.name}</b>", _title);
             Shadow(new Rect(20, 48, 350, 26), $"<color=#7CFC8A>Yếu: {isl.weakness_type}</color>  <color=#FF8A80>Kháng: {isl.resistance_type}</color>", _small);
-            int need = tuning.killsToUnlockBoss;
-            Shadow(new Rect(20, 74, 350, 26), BossReady ? "<color=#FF6B5B><b>Boss sẵn sàng: tới Cổng đỏ!</b></color>" : $"Hạ quái: <b>{Mathf.Min(_sim.Save.killsOnIsland, need)}/{need}</b> để gọi Gate Boss", _small);
-            Bar(new Rect(20, 102, 340, 10), Mathf.Clamp01(_sim.Save.killsOnIsland / (float)need), new Color(1f, 0.6f, 0.2f));
+            bool open = _sim.GateOpen;
+            Shadow(new Rect(20, 74, 350, 26), open ? "<color=#FF6B5B><b>Cổng Boss mở: tới Cổng đỏ phía Bắc!</b></color>" : $"Dọn bãi quái: <b>{_sim.GateProgress:P0}</b> để mở Cổng Boss", _small);
+            Bar(new Rect(20, 102, 340, 10), open ? 1f : _sim.GateProgress, new Color(1f, 0.6f, 0.2f));
             Shadow(new Rect(20, 118, 350, 30), $"<color=#C9A0FF>Souls <b>{PlaytestSimulation.Fmt(_sim.Save.souls)}</b></color>   <color=#FFD54F>Keys <b>{_sim.Save.chestKeys}</b></color>", _label);
         }
 
@@ -212,6 +212,31 @@ namespace ButcherHero.Playtest.Rpg
             Shadow(new Rect(20, y + 4, 340, 26), $"<b>{PlaytestSimulation.Fmt(Math.Max(0, _sim.HeroHp))} / {PlaytestSimulation.Fmt(st.maxHp)}</b>", _small, TextAnchor.MiddleCenter);
             Shadow(new Rect(20, y + 32, 340, 26), $"ATK {PlaytestSimulation.Fmt(st.atk)}  DPS~{PlaytestSimulation.Fmt(st.dps)}  Armor {PlaytestSimulation.Fmt(st.armor)}  {st.counterLabel}", _small);
             if (_hero.Dead) Shadow(new Rect(20, y + 64, 340, 30), $"<b>Hồi sinh sau {_hero.respawnTimer:0.0}s</b>", _label);
+            DrawObjectives(y + (_hero.Dead ? 98 : 70));
+        }
+
+        /// <summary>Nhiệm vụ đảo: chỉ tiêu từng bãi (theo thứ tự đường mòn), DPS khuyến nghị, tính năng mở khi hạ boss.</summary>
+        private void DrawObjectives(float y)
+        {
+            if (_plan == null || _boss != null) return;
+            int n = _plan.camps.Count;
+            float hgt = 62 + n * 24 + (string.IsNullOrEmpty(_plan.questHint) ? 0 : 24);
+            Fill(new Rect(10, y, 360, hgt), new Color(0, 0, 0, 0.45f));
+            Shadow(new Rect(20, y + 4, 340, 26), $"<b><color=#FFD54F>{_plan.questTitle}</color></b>", _small);
+            float yy = y + 30;
+            for (int i = 0; i < n; i++)
+            {
+                var c = _plan.camps[i];
+                int k = Mathf.Min(_sim.CampKills(i), c.quota);
+                bool done = k >= c.quota;
+                string col = done ? "#7CFC8A" : i == _nearCamp ? "#FFFFFF" : "#C8C8C8";
+                Shadow(new Rect(20, yy, 340, 24), $"<color={col}>{(done ? "[Xong]" : (i + 1) + ".")} {c.verb} {c.mob.name}  <b>{k}/{c.quota}</b></color>", _small);
+                yy += 24;
+            }
+            if (!string.IsNullOrEmpty(_plan.questHint)) { Shadow(new Rect(20, yy, 340, 24), $"<size=13><i>{_plan.questHint}</i></size>", _small); yy += 24; }
+            double dps = _sim.Stats.dps;
+            string dc = dps >= _plan.recommendedDps ? "#7CFC8A" : dps >= _plan.recommendedDps * 0.5 ? "#FFD54F" : "#FF8A80";
+            Shadow(new Rect(20, yy, 340, 24), $"<size=13>DPS khuyến nghị <color={dc}><b>{PlaytestSimulation.Fmt(_plan.recommendedDps)}</b></color>  |  Thưởng: {_plan.unlockText}</size>", _small);
         }
 
         private void DrawBossBar(float w)
@@ -237,6 +262,16 @@ namespace ButcherHero.Playtest.Rpg
                 var m = Map(p);
                 GUI.color = c;
                 GUI.DrawTexture(new Rect(m.x - size / 2, m.y - size / 2, size, size), _circle);
+            }
+            if (_plan != null)
+            {
+                for (int i = 0; i < _plan.path.Count; i += 2) Dot(V(_plan.path[i]), new Color(0.85f, 0.7f, 0.45f, 0.9f), 5);
+                Dot(V(_plan.start), new Color(0.3f, 1f, 0.5f), 16);
+                for (int i = 0; i < _plan.camps.Count; i++)
+                {
+                    var c = _plan.camps[i];
+                    Dot(V(c.center), _sim.CampDone(i) ? new Color(0.3f, 0.8f, 0.3f, 0.75f) : new Color(1f, 0.55f, 0.15f, 0.75f), c.radius / IslandRadius * r.width);
+                }
             }
             Dot(GatePos, BossReady ? new Color(1f, 0.2f, 0.2f) : new Color(0.5f, 0.2f, 0.2f), 18);
             foreach (var c in _chests) if (!c.opened) Dot(c.root.position, new Color(1f, 0.8f, 0.2f), 10);
@@ -428,8 +463,10 @@ namespace ButcherHero.Playtest.Rpg
                 bool unlocked = i.island_id <= _sim.Save.unlockedIsland;
                 bool here = i.island_id == _sim.Save.currentIsland;
                 GUI.enabled = unlocked && !here;
-                string txt = $"{(here ? "> " : unlocked ? "" : "[khóa] ")}<b>{i.island_id}. {i.name}</b>  <size=15>{i.biome} | Quái HP {PlaytestSimulation.Fmt(i.mob_hp)} | Boss HP {PlaytestSimulation.Fmt(i.gate_boss_hp)}</size>";
-                if (GUILayout.Button(txt, _btn, GUILayout.Height(56))) { _panel = Panel.None; TravelTo(i.island_id); }
+                var plan = IslandProgression.Get(database, i.island_id);
+                string camps = string.Join(", ", plan.camps.Select(c => $"{c.mob.name} x{c.quota}"));
+                string txt = $"{(here ? "> " : unlocked ? "" : "[khóa] ")}<b>{i.island_id}. {i.name}</b>  <size=15>{i.biome} | Boss HP {PlaytestSimulation.Fmt(i.gate_boss_hp)} | DPS gợi ý {PlaytestSimulation.Fmt(i.recommended_power)}</size>\n<size=13>{camps}  |  Mở: {i.unlock_milestone}</size>";
+                if (GUILayout.Button(txt, _btn, GUILayout.Height(72))) { _panel = Panel.None; TravelTo(i.island_id); }
                 GUI.enabled = true;
             }
             GUILayout.EndScrollView();

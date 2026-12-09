@@ -140,19 +140,67 @@ internal static class Program
         _failures += issues;
     }
 
+    // Mốc pacing F2P từ master sheet (giờ chơi -> đảo đang đứng).
+    private static readonly (double hours, int island)[] PacingTargets =
+    {
+        (0.7, 2), (1.3, 3), (2.0, 4), (2.7, 5), (3.3, 7), (4.0, 8), (4.7, 9), (6.7, 10), (9.3, 12), (14.0, 14), (16.7, 15), (20.0, 17)
+    };
+
+    private static void PrintPlans(GameMasterDatabaseSO db)
+    {
+        Console.WriteLine("== Kế hoạch đảo (IslandProgression)");
+        string dump = Environment.GetEnvironmentVariable("BH_LAYOUT_JSON"); // xuất bố cục để vẽ preview (Tools/ConfigHarness/plot_layout.py)
+        var layouts = new List<object>();
+        foreach (var isl in db.islands.islands)
+        {
+            var plan = IslandProgression.Build(db, isl.island_id);
+            string camps = string.Join(" | ", plan.camps.Select(c => $"{c.mob.role}:{c.mob.name} x{c.quota} ({c.spawners}sp, HP {PlaytestSimulation.Fmt(c.mob.hp)})"));
+            Console.WriteLine($"  Đảo {isl.island_id,2} R{plan.radius:0.#} rương {plan.chestSpots.Count}/{isl.hidden_chests}: {camps}");
+            layouts.Add(new
+            {
+                island = isl.island_id, name = isl.name, plan.radius, plan.regenRadius, plan.pathWidth,
+                start = new[] { plan.start.x, plan.start.z }, gate = new[] { plan.gate.x, plan.gate.z },
+                path = plan.path.Select(q => new[] { q.x, q.z }), chests = plan.chestSpots.Select(q => new[] { q.x, q.z }),
+                camps = plan.camps.Select(c => new { c.title, mob = c.mob.name, role = c.mob.role.ToString(), c.quota, c.radius, center = new[] { c.center.x, c.center.z } })
+            });
+            if (plan.chestSpots.Count < isl.hidden_chests) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: chỉ đặt được {plan.chestSpots.Count} rương"); _failures++; }
+            if (plan.camps.Any(c => c.center.Length > plan.radius - 2f)) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: bãi ra ngoài mép đảo"); _failures++; }
+            foreach (var c in plan.camps)
+            {
+                if (plan.PathDistance(c.center.x, c.center.z) < c.radius) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: bãi {c.index + 1} đè lên đường mòn"); _failures++; }
+                foreach (var o in plan.camps.Where(o => o.index > c.index))
+                    if (c.center.Dist(o.center) < c.radius + o.radius + 1f) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: bãi {c.index + 1} chồng bãi {o.index + 1}"); _failures++; }
+                if (c.center.Dist(plan.start) < c.radius + plan.regenRadius + 3f || c.center.Dist(plan.gate) < c.radius + 5f) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: bãi {c.index + 1} sát vòng hồi máu/cổng"); _failures++; }
+            }
+        }
+        if (!string.IsNullOrEmpty(dump)) { File.WriteAllText(dump, JsonConvert.SerializeObject(layouts)); Console.WriteLine($"  Bố cục -> {dump}"); }
+    }
+
     private static void Simulate(GameMasterDatabaseSO db, double hours)
     {
-        var sim = new PlaytestSimulation(db, new PlaytestTuning(), new PlaytestSave(), seed: 12345);
-        int deaths = 0;
-        sim.OnLog += m => { if (m.Contains("[DEAD]")) deaths++; };
+        PrintPlans(db);
+        var tuning = new PlaytestTuning();
+        // ghi đè tuning để cân pacing: dotnet run -- <jsonDir> <giờ> keyDropChance=0.05 upgradeCostGrowth=1.25
+        foreach (var kv in Environment.GetCommandLineArgs().Skip(3).Where(a => a.Contains('=')))
+        {
+            var parts = kv.Split('=');
+            var f = typeof(PlaytestTuning).GetField(parts[0]);
+            if (f == null) { Console.WriteLine($"[WARN] Không có tuning {parts[0]}"); continue; }
+            f.SetValue(tuning, Convert.ChangeType(parts[1], f.FieldType, System.Globalization.CultureInfo.InvariantCulture));
+            Console.WriteLine($"  tuning {parts[0]} = {parts[1]}");
+        }
+        var sim = new PlaytestSimulation(db, tuning, new PlaytestSave(), seed: 12345);
+        int deaths = 0, bossFails = 0;
+        sim.OnLog += m => { if (m.Contains("[DEAD]")) deaths++; if (m.Contains("[DEAD] Thua") || m.Contains("[TIME]")) bossFails++; };
         double t = 0, end = hours * 3600;
         int lastUnlocked = 1;
+        var reachedAt = new Dictionary<int, double> { [1] = 0 };
         const float dt = 0.5f;
-        while (t < end)
+        Console.WriteLine($"== Bot {hours:0.#}h (mở rương, nâng chỉ số rẻ nhất, thử boss mỗi 60s)");
+        while (t < end && sim.Save.unlockedIsland < sim.MaxIsland + 1)
         {
             sim.Tick(dt);
             t += dt;
-            // Bot policy: mở rương, nâng chỉ số rẻ nhất, bật lại auto boss sau mỗi 60s.
             if (sim.Save.chestKeys > 0) sim.OpenChests(sim.Save.chestKeys);
             for (int guard = 0; guard < 50; guard++)
             {
@@ -163,13 +211,23 @@ internal static class Program
             if ((int)t % 60 == 0) sim.Save.autoBoss = true;
             if (sim.Save.unlockedIsland != lastUnlocked)
             {
-                Console.WriteLine($"  {t / 60,6:0.0} min: mở đảo {sim.Save.unlockedIsland} | ATK Lv{sim.Save.atkLevel} HP Lv{sim.Save.hpLevel} ARM Lv{sim.Save.armorLevel} | DPS {PlaytestSimulation.Fmt(sim.Stats.dps)} | chests {sim.Save.chestsOpened} | weapon {sim.Save.weaponId}");
+                reachedAt[sim.Save.unlockedIsland] = t;
+                Console.WriteLine($"  {t / 3600,5:0.00}h: mở đảo {sim.Save.unlockedIsland,2} | Lv ATK {sim.Save.atkLevel} HP {sim.Save.hpLevel} ARM {sim.Save.armorLevel} | DPS {PlaytestSimulation.Fmt(sim.Stats.dps)} | chests {sim.Save.chestsOpened} | {sim.Save.weaponId} | boss fails {bossFails}");
                 lastUnlocked = sim.Save.unlockedIsland;
             }
+            if (sim.Save.unlockedIsland >= sim.MaxIsland && sim.Save.currentIsland >= sim.MaxIsland && !sim.InBossFight && reachedAt.ContainsKey(sim.MaxIsland) && t - reachedAt[sim.MaxIsland] > 7200) break;
         }
-        Console.WriteLine($"  End: đảo {sim.Save.unlockedIsland}/{sim.MaxIsland}, kills {sim.Save.totalKills}, deaths {deaths}, souls {PlaytestSimulation.Fmt(sim.Save.souls)}, chest Lv {sim.ChestLevel}");
+        Console.WriteLine($"  End {t / 3600:0.00}h: đảo {sim.Save.unlockedIsland}/{sim.MaxIsland}, kills {sim.Save.totalKills}, deaths {deaths}, souls {PlaytestSimulation.Fmt(sim.Save.souls)}, chest Lv {sim.ChestLevel}");
+
+        Console.WriteLine("== Pacing so với master sheet (giờ chơi tới đảo)");
+        foreach (var (h, island) in PacingTargets)
+        {
+            if (h > hours + 1e-6) break;
+            string got = reachedAt.TryGetValue(island, out var sec) ? $"{sec / 3600:0.00}h (x{sec / 3600 / h:0.00})" : "chưa tới";
+            Console.WriteLine($"  Đảo {island,2}: mục tiêu {h,4:0.0}h | bot {got}");
+        }
         if (sim.Save.unlockedIsland < 2) { Console.WriteLine("[FAIL] Bot không qua nổi đảo 1"); _failures++; }
-        else Console.WriteLine("[PASS] Vòng chơi chạy được (farm -> boss -> mở đảo)");
+        else Console.WriteLine("[PASS] Vòng chơi chạy được (dọn bãi -> boss -> mở đảo)");
     }
 
     private static string FindRepoRoot()

@@ -15,8 +15,21 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 ### Bản 3D góc nhìn từ trên (`Scripts/Runtime/Rpg/`)
 - Điều khiển: WASD/phím mũi tên, hoặc kéo joystick ở nửa dưới bên trái màn hình (chuột/cảm ứng). Lăn chuột để zoom. Hero chỉ di chuyển theo người chơi; khi quái vào tầm thì tự vung vũ khí.
 - Đảo: 17 đảo low-poly có vách tầng đất, nước toon (nông/sâu, vòng bọt, lấp lánh), cây cỏ lắc theo gió, trang trí riêng mỗi đảo. Rương ẩn (model có nắp mở) đúng số `hidden_chests`, mở được +3 Keys (lưu theo save).
-- Quái: lấy từ `representative_enemies` của đảo (HP/ATK thật, cooldown spawner), hình và hành vi theo archetype: Resource đứng yên, Swarm nhanh, Tank chậm, Ranged bắn đạn, Elite có đòn vùng đỏ. AI tuần tra, đuổi theo, về chỗ cũ khi bị kéo xa, hồi máu anti-cheese 5%/s sau 5s.
-- Gate Boss: hạ 10 quái rồi tự đi tới **Cổng đỏ**. Boss cứ 2 đòn tung 1 đòn **vùng đỏ cảnh báo** (x`boss_telegraph_mult`) có thể né. Giới hạn thời gian theo TTK x3. Thắng thì mở đảo mới, hero to dần theo `visual_scale`.
+- Map mỗi đảo (`IslandProgression.cs`, dùng chung cho game 3D, bản idle và bot):
+  - Xuất phát ở **Vòng Hồi Máu** phía nam: đứng trong vòng hồi 12% máu/giây, quái không vào được.
+  - Một **đường mòn** uốn lượn dẫn lên phía bắc. Dọc đường là **3–6 bãi quái** xếp theo độ khó (số bãi = 3 + đảo/5).
+  - **Cổng Boss** ở cuối đường. **Rương ẩn** giấu sát mép đảo, xa đường mòn. Đảo to dần: bán kính 26 + 0.75 × số đảo.
+- Quái theo archetype của sheet, mở dần theo đảo: Resource và Swarm từ đảo 1, Bruiser và Tank từ đảo 2, Ranged từ đảo 4, Elite từ đảo 7.
+  - Có quái đại diện trong `representative_enemies` thì dùng số liệu thật.
+  - Archetype còn thiếu thì sinh từ công thức đảo: `mob_hp × hp_mult`, `mob_atk × atk_mult`, CD spawner `spawner_cd_sec × spawn_cd_mult`.
+  - Hình và hành vi theo archetype: Resource đứng yên, Swarm nhanh, Tank chậm, Ranged bắn đạn, Elite có đòn vùng đỏ.
+  - AI tuần tra, đuổi theo, về chỗ cũ khi bị kéo xa, hồi máu anti-cheese 5%/s sau 5s.
+  - Souls mỗi kill tỉ lệ với HP quái. Elite rơi Key nhiều gấp 5.
+- **Điều kiện mở Cổng Boss**: xong chỉ tiêu của mọi bãi trên đảo (HUD hiện từng bãi, ví dụ "Hạ 30 Canyon Stalker").
+  - Đảo 2 là Deep Mines Quest của sheet: 30 Canyon Stalker, chặt 20 cây, 10 Rock Shell Golem (yếu Pierce).
+  - Đảo đã hạ boss thì cổng luôn mở để farm lại.
+  - HUD hiện DPS khuyến nghị (`recommended_power`) và tính năng mở khi hạ boss (`unlock_milestone`).
+- Gate Boss: xong chỉ tiêu bãi rồi tự đi tới **Cổng đỏ**. Boss cứ 2 đòn tung 1 đòn **vùng đỏ cảnh báo** (x`boss_telegraph_mult`) có thể né. Giới hạn thời gian theo TTK x2. Thắng thì mở đảo mới, hero to dần theo `visual_scale`.
 - HUD: minimap, thanh máu, boss bar, thanh ô vũ khí khóa theo `slots.weapon.unlock_map`, bảng Nâng cấp / Rương (gacha 25 cấp + pity) / Túi đồ / Bản đồ (đi đảo) / Cài đặt (tốc độ x1-x3, cheat, reset, validator).
 - Đồ họa học theo prototype web "Glutton Hook": shader toon 4 bậc + viền đen + rim light, mặt trời ấm + đèn viền tím, sương mù màu biển, vignette. Hero và quái là model riêng có animation (chạy, chém, trúng đòn, chết, ăn mừng); hero vừa chạy vừa chém (animation nửa thân trên).
 - Thiếu model hoặc project chạy URP thì game tự quay về hình khối cũ (`RpgArt.Build*`).
@@ -66,4 +79,19 @@ Cần .NET 8 SDK:
 ```bash
 dotnet run --project Tools/ConfigHarness -c Release
 ```
+Preview bố cục: chạy harness với `BH_LAYOUT_JSON=layout.json` rồi `python3 Tools/ConfigHarness/plot_layout.py layout.json out.png` (ảnh mẫu: `Tools/ConfigHarness/layout_preview.png`).
+
 Harness import 16 JSON, báo key JSON nào không có field tương ứng, chạy Validator, quét kiểu Unity không serialize được, và cho bot chơi 3 giờ game để xem tiến độ đảo.
+
+Cân pacing: tham số thứ 2 là số giờ; có thể ghi đè tuning bằng `ten=giatri`. Harness in bảng so với mốc pacing của master sheet.
+```bash
+dotnet run --project Tools/ConfigHarness -c Release -- Assets/ButcherHeroConfig/Resources/ButcherHeroJson 26 keyDropChance=0.08
+```
+Kết quả bot 26 giờ với tuning mặc định hiện tại (giờ chơi tới đảo; trong ngoặc là bot chia mục tiêu):
+
+| Đảo | 2 | 3 | 4 | 5 | 7 | 8 | 9 | 10 | 12 | 14 | 15 | 17 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Sheet | 0.7h | 1.3h | 2h | 2.7h | 3.3h | 4h | 4.7h | 6.7h | 9.3h | 14h | 16.7h | 20h |
+| Bot | 0.05h | 0.14h | 1.5h (x0.74) | 1.6h (x0.58) | 4.4h (x1.32) | 4.5h (x1.13) | 5.2h (x1.12) | 5.5h (x0.81) | 9.1h (x0.98) | 14h (x1.0) | 16.5h (x0.99) | 18.6h (x0.93) |
+
+Bot đánh 1-1 liên tục, không tốn thời gian đi lại hay né đòn. Đảo 1–2 nhanh hơn sheet nhiều: boss đảo 1–2 chỉ cần DPS ~78–167 (`recommended_power`), hero đạt mức đó sau vài lần nâng cấp.
