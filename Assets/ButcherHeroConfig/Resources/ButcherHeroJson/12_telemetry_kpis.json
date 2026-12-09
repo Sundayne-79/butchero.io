@@ -1,0 +1,198 @@
+{
+  "analytics_stack": [
+    "Firebase Analytics",
+    "BigQuery Raw Export",
+    "AppsFlyer/Adjust MMP"
+  ],
+  "launch_kpi_benchmarks": {
+    "d1_retention": 0.42,
+    "d7_retention": 0.16,
+    "d30_retention": 0.065,
+    "avg_session_length_min": 20.0,
+    "sessions_per_dau": 2.0,
+    "arpdau_usd": 0.28,
+    "iap_conversion_rate": 0.032,
+    "rv_per_dau": 4.5,
+    "gate_boss_first_attempt_fail_rate": 0.55
+  },
+  "core_events_18": [
+    {
+      "event": "ftue_step_complete",
+      "group": "FTUE",
+      "params": [
+        "step_id",
+        "time_since_install_sec"
+      ]
+    },
+    {
+      "event": "island_unlocked",
+      "group": "Progression",
+      "params": [
+        "island_id",
+        "player_day",
+        "total_playtime_min",
+        "vip_level"
+      ]
+    },
+    {
+      "event": "deep_mines_step_complete",
+      "group": "Progression",
+      "params": [
+        "step_number",
+        "island_id"
+      ]
+    },
+    {
+      "event": "soul_tree_node_upgrade",
+      "group": "Progression",
+      "params": [
+        "node_id",
+        "new_level",
+        "soul_tier",
+        "soul_spent"
+      ]
+    },
+    {
+      "event": "gate_boss_attempt",
+      "group": "Combat",
+      "params": [
+        "island_id",
+        "boss_id",
+        "result",
+        "damage_dealt_pct",
+        "primary_weapon_type",
+        "player_power"
+      ]
+    },
+    {
+      "event": "boss_tower_attempt",
+      "group": "Combat",
+      "params": [
+        "arena_id",
+        "boss_id",
+        "result",
+        "ticket_source"
+      ]
+    },
+    {
+      "event": "counter_mismatch_death",
+      "group": "Combat",
+      "params": [
+        "island_id",
+        "enemy_id",
+        "player_weapon_type",
+        "enemy_resistance_pct"
+      ]
+    },
+    {
+      "event": "loadout_swap_count",
+      "group": "Combat",
+      "params": [
+        "from_preset",
+        "to_preset",
+        "island_id"
+      ]
+    },
+    {
+      "event": "resource_flow",
+      "group": "Economy",
+      "params": [
+        "currency_type",
+        "flow_type",
+        "source_or_sink",
+        "amount",
+        "balance_after"
+      ]
+    },
+    {
+      "event": "geode_cracked",
+      "group": "Economy",
+      "params": [
+        "batch_count",
+        "legendary_count",
+        "auto_salvaged_dust"
+      ]
+    },
+    {
+      "event": "crystal_enchant_attempt",
+      "group": "Economy",
+      "params": [
+        "target_level",
+        "success",
+        "pity_count",
+        "dust_spent",
+        "stones_spent"
+      ]
+    },
+    {
+      "event": "chest_opened",
+      "group": "Economy",
+      "params": [
+        "chest_level",
+        "open_count",
+        "highest_rarity",
+        "mythic_pity_count"
+      ]
+    },
+    {
+      "event": "vip_level_up",
+      "group": "Monetization",
+      "params": [
+        "new_vip_level",
+        "days_since_install",
+        "is_f2p",
+        "trigger_source"
+      ]
+    },
+    {
+      "event": "iap_purchase",
+      "group": "Monetization",
+      "params": [
+        "sku",
+        "price_usd",
+        "island_id",
+        "vip_level",
+        "is_contextual_offer"
+      ]
+    },
+    {
+      "event": "rv_ad_watched",
+      "group": "Monetization",
+      "params": [
+        "placement_key",
+        "island_id",
+        "vip_earned"
+      ]
+    },
+    {
+      "event": "contextual_offer_impression",
+      "group": "Monetization",
+      "params": [
+        "offer_id",
+        "trigger_reason",
+        "purchased"
+      ]
+    },
+    {
+      "event": "league_event_finished",
+      "group": "LiveOps",
+      "params": [
+        "cluster_id",
+        "modifier_id",
+        "final_rank",
+        "final_score",
+        "bucket_real_count"
+      ]
+    },
+    {
+      "event": "offline_reward_claimed",
+      "group": "Retention",
+      "params": [
+        "afk_minutes",
+        "capped_hours",
+        "rv_doubled",
+        "island_id"
+      ]
+    }
+  ]
+}

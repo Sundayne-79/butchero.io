@@ -1,0 +1,756 @@
+{
+  "summary": {
+    "total_items": 65,
+    "weapons": 18,
+    "helmets": 16,
+    "shields": 16,
+    "accessories": 15
+  },
+  "archetypes": [
+    {
+      "id": "Cut",
+      "cd_range_sec": [
+        0.9,
+        1.5
+      ],
+      "synergy": "Rage (+150% ATK & ASPD) & Thorns",
+      "paired_stat": "Max Health"
+    },
+    {
+      "id": "Pierce",
+      "cd_range_sec": [
+        0.75,
+        1.3
+      ],
+      "synergy": "Mark (+15% Lifesteal, +6% ASPD, +Crit)",
+      "paired_stat": "Evasion & Lifesteal"
+    },
+    {
+      "id": "Smash",
+      "cd_range_sec": [
+        1.7,
+        2.3
+      ],
+      "synergy": "Shock/Lightning (+100% dmg, CD reset), Execute (<25% HP), Empty Slot (+70%/slot)",
+      "paired_stat": "Health Regen"
+    }
+  ],
+  "legendary_tier_curve": [
+    {
+      "tier": 1,
+      "copies_required": 1,
+      "cumulative_copies": 1,
+      "stat_mult": 1.0,
+      "milestone_note": "Mở khóa phẩm chất Legendary cơ bản"
+    },
+    {
+      "tier": 2,
+      "copies_required": 4,
+      "cumulative_copies": 5,
+      "stat_mult": 1.45,
+      "milestone_note": "Tăng nhẹ chỉ số cơ bản (+45%)"
+    },
+    {
+      "tier": 3,
+      "copies_required": 10,
+      "cumulative_copies": 15,
+      "stat_mult": 1.9,
+      "milestone_note": "Khai mở nhánh Perk phụ trợ 1"
+    },
+    {
+      "tier": 4,
+      "copies_required": 25,
+      "cumulative_copies": 40,
+      "stat_mult": 2.35,
+      "milestone_note": "Củng cố sức mạnh vượt trội quái Đảo 4-5"
+    },
+    {
+      "tier": 5,
+      "copies_required": 60,
+      "cumulative_copies": 100,
+      "stat_mult": 2.8,
+      "milestone_note": "Mở khóa Perk chính Archetype 1 (+180% chỉ số)"
+    },
+    {
+      "tier": 6,
+      "copies_required": 120,
+      "cumulative_copies": 220,
+      "stat_mult": 3.25,
+      "milestone_note": "Chuẩn bị ngưỡng sức mạnh vượt Đảo 7-8"
+    },
+    {
+      "tier": 7,
+      "copies_required": 230,
+      "cumulative_copies": 450,
+      "stat_mult": 3.7,
+      "milestone_note": "Tăng cường hiệu ứng khống chế & hút máu"
+    },
+    {
+      "tier": 8,
+      "copies_required": 450,
+      "cumulative_copies": 900,
+      "stat_mult": 4.15,
+      "milestone_note": "Chạm mốc 900 bản sao, tăng +315% chỉ số gốc"
+    },
+    {
+      "tier": 9,
+      "copies_required": 800,
+      "cumulative_copies": 1700,
+      "stat_mult": 4.6,
+      "milestone_note": "Sẵn sàng mở khóa Demonic Forge Đảo 9"
+    },
+    {
+      "tier": 10,
+      "copies_required": 1300,
+      "cumulative_copies": 3000,
+      "stat_mult": 5.05,
+      "milestone_note": "Mở khóa Perk Thần thánh Archetype 2 (+405% chỉ số)"
+    },
+    {
+      "tier": 11,
+      "copies_required": 1800,
+      "cumulative_copies": 4800,
+      "stat_mult": 5.5,
+      "milestone_note": "Đột phá sức mạnh chinh phục Đấu trường Tháp trùm"
+    },
+    {
+      "tier": 12,
+      "copies_required": 2200,
+      "cumulative_copies": 7000,
+      "stat_mult": 5.95,
+      "milestone_note": "Mở rộng khả năng tương thích nguyên liệu cao cấp"
+    },
+    {
+      "tier": 13,
+      "copies_required": 2500,
+      "cumulative_copies": 9500,
+      "stat_mult": 6.4,
+      "milestone_note": "Tối đa hóa sát thương trước thềm Supercrit Đảo 13"
+    },
+    {
+      "tier": 14,
+      "copies_required": 2800,
+      "cumulative_copies": 12300,
+      "stat_mult": 6.85,
+      "milestone_note": "Chuẩn bị tiến vào ngưỡng Đảo Thần bí & Bị nguyền"
+    },
+    {
+      "tier": 15,
+      "copies_required": 3100,
+      "cumulative_copies": 15400,
+      "stat_mult": 7.3,
+      "milestone_note": "MAX TIER: Chỉ số x7.30 lần (+630%), chạm trần sức mạnh"
+    }
+  ],
+  "weapons": [
+    {
+      "item_id": "WPN_01",
+      "name": "Butcher Cleaver",
+      "archetype": "Cut",
+      "rarity": "Common",
+      "base_atk": 18,
+      "cooldown_sec": 1.25,
+      "base_dps": 14.4,
+      "passive_effect": "Khởi đầu chuẩn: Sát thương chém cân bằng tân thủ"
+    },
+    {
+      "item_id": "WPN_02",
+      "name": "Rusty Hatchet",
+      "archetype": "Cut",
+      "rarity": "Uncommon",
+      "base_atk": 28,
+      "cooldown_sec": 1.22,
+      "base_dps": 22.95,
+      "passive_effect": "+5% sát thương lên quái thường"
+    },
+    {
+      "item_id": "WPN_03",
+      "name": "Jagged Axe",
+      "archetype": "Cut",
+      "rarity": "Rare",
+      "base_atk": 45,
+      "cooldown_sec": 1.2,
+      "base_dps": 37.5,
+      "passive_effect": "Tích lũy 1 tầng Rage mỗi 3 đòn chém trúng đích"
+    },
+    {
+      "item_id": "WPN_04",
+      "name": "Crimson Sabre",
+      "archetype": "Cut",
+      "rarity": "Epic",
+      "base_atk": 82,
+      "cooldown_sec": 1.15,
+      "base_dps": 71.3,
+      "passive_effect": "+15% Cut Damage khi HP dưới 50%"
+    },
+    {
+      "item_id": "WPN_05",
+      "name": "Void Ripper",
+      "archetype": "Cut",
+      "rarity": "Legendary",
+      "base_atk": 210,
+      "cooldown_sec": 1.05,
+      "base_dps": 200.0,
+      "passive_effect": "Rage Bậc 3: Đạt tối đa +150% Sát thương & +150% Tốc độ đánh"
+    },
+    {
+      "item_id": "WPN_06",
+      "name": "Bloodthirst Scythe",
+      "archetype": "Cut",
+      "rarity": "Mythic",
+      "base_atk": 520,
+      "cooldown_sec": 0.95,
+      "base_dps": 547.37,
+      "passive_effect": "Phản đòn Thorns tỷ lệ thuận sát thương Cut + Kích hoạt bùng nổ Supercrit"
+    },
+    {
+      "item_id": "WPN_07",
+      "name": "Bone Dagger",
+      "archetype": "Pierce",
+      "rarity": "Common",
+      "base_atk": 14,
+      "cooldown_sec": 0.95,
+      "base_dps": 14.74,
+      "passive_effect": "Tốc đánh nhanh: Gây áp lực liên tục lên mục tiêu đơn"
+    },
+    {
+      "item_id": "WPN_08",
+      "name": "Flint Dirk",
+      "archetype": "Pierce",
+      "rarity": "Uncommon",
+      "base_atk": 22,
+      "cooldown_sec": 0.92,
+      "base_dps": 23.91,
+      "passive_effect": "+4% Crit Chance cơ bản"
+    },
+    {
+      "item_id": "WPN_09",
+      "name": "Hunter Spear",
+      "archetype": "Pierce",
+      "rarity": "Rare",
+      "base_atk": 36,
+      "cooldown_sec": 0.9,
+      "base_dps": 40.0,
+      "passive_effect": "Gắn Dấu ấn Mark cơ bản (+3% Lifesteal/Mark khi đánh trúng)"
+    },
+    {
+      "item_id": "WPN_10",
+      "name": "Venom Rapier",
+      "archetype": "Pierce",
+      "rarity": "Epic",
+      "base_atk": 68,
+      "cooldown_sec": 0.85,
+      "base_dps": 80.0,
+      "passive_effect": "+1 Extra Mark tối đa trên mục tiêu"
+    },
+    {
+      "item_id": "WPN_11",
+      "name": "Abyss Talon",
+      "archetype": "Pierce",
+      "rarity": "Legendary",
+      "base_atk": 165,
+      "cooldown_sec": 0.8,
+      "base_dps": 206.25,
+      "passive_effect": "Mỗi tầng Mark tăng vĩnh viễn +15% Hút máu & +6% Tốc đánh trong trận"
+    },
+    {
+      "item_id": "WPN_12",
+      "name": "Phantom Lance",
+      "archetype": "Pierce",
+      "rarity": "Divine",
+      "base_atk": 310,
+      "cooldown_sec": 0.75,
+      "base_dps": 413.33,
+      "passive_effect": "Tốc đánh siêu nhanh, 25% gắn 2 Mark/đòn"
+    },
+    {
+      "item_id": "WPN_13",
+      "name": "Wood Mallet",
+      "archetype": "Smash",
+      "rarity": "Common",
+      "base_atk": 32,
+      "cooldown_sec": 2.0,
+      "base_dps": 16.0,
+      "passive_effect": "Sát thương đơn lớn: Phát huy uy lực cú đánh đầu tiên"
+    },
+    {
+      "item_id": "WPN_14",
+      "name": "Stone Club",
+      "archetype": "Smash",
+      "rarity": "Uncommon",
+      "base_atk": 52,
+      "cooldown_sec": 1.98,
+      "base_dps": 26.26,
+      "passive_effect": "+10% sát thương đòn đánh đầu tiên"
+    },
+    {
+      "item_id": "WPN_15",
+      "name": "Iron Crusher",
+      "archetype": "Smash",
+      "rarity": "Epic",
+      "base_atk": 95,
+      "cooldown_sec": 1.95,
+      "base_dps": 48.72,
+      "passive_effect": "20% tỷ lệ gây choáng nhẹ (Shock) ngắt kỹ năng quái"
+    },
+    {
+      "item_id": "WPN_16",
+      "name": "Toxic Hammer",
+      "archetype": "Smash",
+      "rarity": "Legendary",
+      "base_atk": 310,
+      "cooldown_sec": 1.9,
+      "base_dps": 163.16,
+      "passive_effect": "Empty Slot Scaling: Tăng +70% Sát thương với mỗi ô vũ khí bỏ trống"
+    },
+    {
+      "item_id": "WPN_17",
+      "name": "Mystic Mallet",
+      "archetype": "Smash",
+      "rarity": "Legendary",
+      "base_atk": 340,
+      "cooldown_sec": 1.85,
+      "base_dps": 183.78,
+      "passive_effect": "Tia sét Lightning Strike (+100% dmg) kèm hiệu ứng Shock reset CD lập tức"
+    },
+    {
+      "item_id": "WPN_18",
+      "name": "Titan Hammer",
+      "archetype": "Smash",
+      "rarity": "Legendary",
+      "base_atk": 390,
+      "cooldown_sec": 2.1,
+      "base_dps": 185.71,
+      "passive_effect": "Cú đập đầu tiên tăng +130% đến +260% Sát thương, Kết liễu quái <25% HP"
+    }
+  ],
+  "helmets": [
+    {
+      "item_id": "HLM_01",
+      "name": "Leather Hood",
+      "rarity": "Common",
+      "defense_type": "Universal Def",
+      "base_def": 12,
+      "base_hp": 60,
+      "passive_effect": "Khởi đầu, +2% Evasion"
+    },
+    {
+      "item_id": "HLM_02",
+      "name": "Copper Cap",
+      "rarity": "Common",
+      "defense_type": "Cut Def",
+      "base_def": 16,
+      "base_hp": 75,
+      "passive_effect": "Kháng hệ Chém cơ bản"
+    },
+    {
+      "item_id": "HLM_03",
+      "name": "Bone Helm",
+      "rarity": "Common",
+      "defense_type": "Pierce Def",
+      "base_def": 16,
+      "base_hp": 75,
+      "passive_effect": "Kháng hệ Đâm cơ bản"
+    },
+    {
+      "item_id": "HLM_04",
+      "name": "Wooden Pot",
+      "rarity": "Common",
+      "defense_type": "Smash Def",
+      "base_def": 16,
+      "base_hp": 75,
+      "passive_effect": "Kháng hệ Đập cơ bản"
+    },
+    {
+      "item_id": "HLM_05",
+      "name": "Iron Sallet",
+      "rarity": "Uncommon",
+      "defense_type": "Cut Def",
+      "base_def": 28,
+      "base_hp": 140,
+      "passive_effect": "+4% Max Health"
+    },
+    {
+      "item_id": "HLM_06",
+      "name": "Scout Mask",
+      "rarity": "Uncommon",
+      "defense_type": "Pierce Def",
+      "base_def": 28,
+      "base_hp": 130,
+      "passive_effect": "+5% Evasion khi bị tấn công"
+    },
+    {
+      "item_id": "HLM_07",
+      "name": "Miner Helmet",
+      "rarity": "Uncommon",
+      "defense_type": "Smash Def",
+      "base_def": 30,
+      "base_hp": 150,
+      "passive_effect": "+10% Health Regen"
+    },
+    {
+      "item_id": "HLM_08",
+      "name": "Bronze Crest",
+      "rarity": "Rare",
+      "defense_type": "Pierce Def",
+      "base_def": 55,
+      "base_hp": 280,
+      "passive_effect": "Tăng Crit Chance theo số tầng Mark trên mục tiêu"
+    },
+    {
+      "item_id": "HLM_09",
+      "name": "Spiked Greathelm",
+      "rarity": "Rare",
+      "defense_type": "Cut Def",
+      "base_def": 58,
+      "base_hp": 310,
+      "passive_effect": "Nội tại Thorns phản sát thương theo Cut Dmg"
+    },
+    {
+      "item_id": "HLM_10",
+      "name": "Tundra Visor",
+      "rarity": "Rare",
+      "defense_type": "Smash Def",
+      "base_def": 60,
+      "base_hp": 320,
+      "passive_effect": "Giảm 15% sát thương đòn AoE Boss"
+    },
+    {
+      "item_id": "HLM_11",
+      "name": "Pirate Tricorne",
+      "rarity": "Epic",
+      "defense_type": "Universal Def",
+      "base_def": 95,
+      "base_hp": 520,
+      "passive_effect": "+10% Crit Damage & +8% Evasion"
+    },
+    {
+      "item_id": "HLM_12",
+      "name": "Bloodplate Helm",
+      "rarity": "Epic",
+      "defense_type": "Cut Def",
+      "base_def": 110,
+      "base_hp": 600,
+      "passive_effect": "+20% tốc độ tích tầng Rage"
+    },
+    {
+      "item_id": "HLM_13",
+      "name": "Shadow Cowl",
+      "rarity": "Epic",
+      "defense_type": "Pierce Def",
+      "base_def": 105,
+      "base_hp": 550,
+      "passive_effect": "Né đòn có 30% tự gắn 1 Mark lên kẻ địch"
+    },
+    {
+      "item_id": "HLM_14",
+      "name": "Obsidian Crown",
+      "rarity": "Legendary",
+      "defense_type": "Smash Def",
+      "base_def": 220,
+      "base_hp": 1250,
+      "passive_effect": "+25% Health Regen & +15% Lightning Damage"
+    },
+    {
+      "item_id": "HLM_15",
+      "name": "Divine Warhelm",
+      "rarity": "Divine",
+      "defense_type": "Universal Def",
+      "base_def": 360,
+      "base_hp": 2100,
+      "passive_effect": "+20% Universal Def & +10% Supercrit Chance"
+    },
+    {
+      "item_id": "HLM_16",
+      "name": "Mushroommancer Helm",
+      "rarity": "Mythic",
+      "defense_type": "Universal Def",
+      "base_def": 580,
+      "base_hp": 3600,
+      "passive_effect": "Rơi từ Daily Chest VIP 7; +35% All Def & +25% Lifesteal"
+    }
+  ],
+  "shields": [
+    {
+      "item_id": "SHD_01",
+      "name": "Plank Buckler",
+      "rarity": "Common",
+      "defense_type": "Universal Def",
+      "base_def": 10,
+      "block_chance": 0.06,
+      "passive_effect": "Khởi đầu, giảm sát thương nhẹ"
+    },
+    {
+      "item_id": "SHD_02",
+      "name": "Tin Shield",
+      "rarity": "Common",
+      "defense_type": "Cut Def",
+      "base_def": 14,
+      "block_chance": 0.08,
+      "passive_effect": "Chặn đòn Chém cơ bản"
+    },
+    {
+      "item_id": "SHD_03",
+      "name": "Hide Targe",
+      "rarity": "Common",
+      "defense_type": "Pierce Def",
+      "base_def": 14,
+      "block_chance": 0.08,
+      "passive_effect": "Chặn đòn Đâm cơ bản"
+    },
+    {
+      "item_id": "SHD_04",
+      "name": "Oak Heater",
+      "rarity": "Common",
+      "defense_type": "Smash Def",
+      "base_def": 15,
+      "block_chance": 0.08,
+      "passive_effect": "Chặn đòn Đập cơ bản"
+    },
+    {
+      "item_id": "SHD_05",
+      "name": "Steel Kite",
+      "rarity": "Uncommon",
+      "defense_type": "Cut Def",
+      "base_def": 26,
+      "block_chance": 0.11,
+      "passive_effect": "+8% Block Amount"
+    },
+    {
+      "item_id": "SHD_06",
+      "name": "Bone Buckler",
+      "rarity": "Uncommon",
+      "defense_type": "Pierce Def",
+      "base_def": 25,
+      "block_chance": 0.12,
+      "passive_effect": "+5% Lifesteal khi Block thành công"
+    },
+    {
+      "item_id": "SHD_07",
+      "name": "Reinforced Door",
+      "rarity": "Uncommon",
+      "defense_type": "Smash Def",
+      "base_def": 28,
+      "block_chance": 0.11,
+      "passive_effect": "+12% Health Regen khi đứng yên"
+    },
+    {
+      "item_id": "SHD_08",
+      "name": "Thorned Pavise",
+      "rarity": "Rare",
+      "defense_type": "Cut Def",
+      "base_def": 52,
+      "block_chance": 0.15,
+      "passive_effect": "Phản 25% sát thương bị chặn (Thorns)"
+    },
+    {
+      "item_id": "SHD_09",
+      "name": "Frostguard",
+      "rarity": "Rare",
+      "defense_type": "Smash Def",
+      "base_def": 55,
+      "block_chance": 0.15,
+      "passive_effect": "Làm chậm tốc đánh quái 15% trong 2s"
+    },
+    {
+      "item_id": "SHD_10",
+      "name": "Corsair Buckler",
+      "rarity": "Rare",
+      "defense_type": "Pierce Def",
+      "base_def": 50,
+      "block_chance": 0.16,
+      "passive_effect": "Block thành công tăng +10% Attack Speed (3s)"
+    },
+    {
+      "item_id": "SHD_11",
+      "name": "Crimson Aegis",
+      "rarity": "Epic",
+      "defense_type": "Cut Def",
+      "base_def": 100,
+      "block_chance": 0.19,
+      "passive_effect": "Nhận sát thương cộng thêm điểm Rage"
+    },
+    {
+      "item_id": "SHD_12",
+      "name": "Phantom Ward",
+      "rarity": "Epic",
+      "defense_type": "Pierce Def",
+      "base_def": 96,
+      "block_chance": 0.2,
+      "passive_effect": "+10% Evasion & +15% Block Amount"
+    },
+    {
+      "item_id": "SHD_13",
+      "name": "Magma Bulwark",
+      "rarity": "Epic",
+      "defense_type": "Smash Def",
+      "base_def": 108,
+      "block_chance": 0.19,
+      "passive_effect": "Đòn Block có 25% nổ Shock quanh bản thân"
+    },
+    {
+      "item_id": "SHD_14",
+      "name": "Titan Wall",
+      "rarity": "Legendary",
+      "defense_type": "Universal Def",
+      "base_def": 210,
+      "block_chance": 0.24,
+      "passive_effect": "+30% Block Amount & giảm 20% sát thương Boss"
+    },
+    {
+      "item_id": "SHD_15",
+      "name": "Seraphic Aegis",
+      "rarity": "Divine",
+      "defense_type": "Universal Def",
+      "base_def": 350,
+      "block_chance": 0.28,
+      "passive_effect": "Hồi 3% Max HP mỗi khi Block thành công"
+    },
+    {
+      "item_id": "SHD_16",
+      "name": "Mushroommancer Shield",
+      "rarity": "Mythic",
+      "defense_type": "Universal Def",
+      "base_def": 560,
+      "block_chance": 0.34,
+      "passive_effect": "Rơi từ Daily Chest VIP 8; +40% Block Amount & miễn nhiễm 1 đòn chí tử/30s"
+    }
+  ],
+  "accessories": [
+    {
+      "item_id": "ACC_01",
+      "name": "Leather Boots",
+      "rarity": "Common",
+      "category": "Combat",
+      "primary_stat": "Move Speed +8%",
+      "mechanism": "Tốc độ di chuyển",
+      "unique_effect": "Tăng tốc độ di chuyển farm đảo"
+    },
+    {
+      "item_id": "ACC_02",
+      "name": "Hook Chain",
+      "rarity": "Common",
+      "category": "Combat",
+      "primary_stat": "Attack Range +10%",
+      "mechanism": "Tầm đánh vũ khí",
+      "unique_effect": "Kéo dài tầm móc quái"
+    },
+    {
+      "item_id": "ACC_03",
+      "name": "Lucky Coin",
+      "rarity": "Uncommon",
+      "category": "Meta",
+      "primary_stat": "Enemy Stat Drop +10%",
+      "mechanism": "Hấp thụ chỉ số",
+      "unique_effect": "Tăng chỉ số hấp thụ từ quái"
+    },
+    {
+      "item_id": "ACC_04",
+      "name": "Woodcutter Band",
+      "rarity": "Uncommon",
+      "category": "Meta",
+      "primary_stat": "Tree Damage +25%",
+      "mechanism": "Sát thương chặt cây",
+      "unique_effect": "Chặt cây nhanh hơn để farm chỉ số nền"
+    },
+    {
+      "item_id": "ACC_05",
+      "name": "Soul Lantern",
+      "rarity": "Rare",
+      "category": "Meta",
+      "primary_stat": "Soul Drop Amount +15%",
+      "mechanism": "Tài nguyên Soul",
+      "unique_effect": "Tăng lượng Souls rơi từ quái & cây"
+    },
+    {
+      "item_id": "ACC_06",
+      "name": "Merchant Pouch",
+      "rarity": "Rare",
+      "category": "Meta",
+      "primary_stat": "Item Drop Amount +12%",
+      "mechanism": "Mảnh trang bị",
+      "unique_effect": "Tăng số mảnh trang bị rơi từ Spawner"
+    },
+    {
+      "item_id": "ACC_07",
+      "name": "Vampire Fang",
+      "rarity": "Rare",
+      "category": "Combat",
+      "primary_stat": "Lifesteal +6%",
+      "mechanism": "Hút máu sinh tồn",
+      "unique_effect": "Bổ sung hút máu giai đoạn đầu/giữa game"
+    },
+    {
+      "item_id": "ACC_08",
+      "name": "Gem Ring",
+      "rarity": "Epic",
+      "category": "Meta",
+      "primary_stat": "Gem Drop Chance",
+      "mechanism": "Tiền tệ cao cấp",
+      "unique_effect": "Có tỷ lệ rơi Gems khi giết quái hoặc chặt cây"
+    },
+    {
+      "item_id": "ACC_09",
+      "name": "Chrono Compass",
+      "rarity": "Epic",
+      "category": "Meta",
+      "primary_stat": "Item Spawn Timer -12%",
+      "mechanism": "Nhịp độ hồi quái",
+      "unique_effect": "Rút ngắn thời gian hồi ổ quái (Spawner)"
+    },
+    {
+      "item_id": "ACC_10",
+      "name": "Hunter's Trophy",
+      "rarity": "Epic",
+      "category": "Combat",
+      "primary_stat": "Boss Damage +18%",
+      "mechanism": "Sát thương Boss",
+      "unique_effect": "Tăng sát thương trực tiếp lên Gate Boss & Tower"
+    },
+    {
+      "item_id": "ACC_11",
+      "name": "Geode Radar",
+      "rarity": "Legendary",
+      "category": "Meta",
+      "primary_stat": "Geode Timer -15%",
+      "mechanism": "Ấp nở Geode",
+      "unique_effect": "Giảm thời gian sinh Geode & +2 Max Geodes"
+    },
+    {
+      "item_id": "ACC_12",
+      "name": "Blacksmith Charm",
+      "rarity": "Legendary",
+      "category": "Meta",
+      "primary_stat": "Blacksmithing +3",
+      "mechanism": "Rèn & Đập trang bị",
+      "unique_effect": "Tăng hiệu suất mài/nâng cấp trang bị tại Thợ rèn"
+    },
+    {
+      "item_id": "ACC_13",
+      "name": "Soul Essence",
+      "rarity": "Legendary",
+      "category": "Meta",
+      "primary_stat": "Chaotic Soul Drop",
+      "mechanism": "Hồn hỗn mang",
+      "unique_effect": "Tặng 1 Chaotic Soul sau mỗi 18.000–30.000 cây chặt"
+    },
+    {
+      "item_id": "ACC_14",
+      "name": "Starlight Pendant",
+      "rarity": "Divine",
+      "category": "Combat",
+      "primary_stat": "Supercrit Chance +12%",
+      "mechanism": "Siêu chí mạng",
+      "unique_effect": "Tăng mạnh trần sát thương Supercrit cuối game"
+    },
+    {
+      "item_id": "ACC_15",
+      "name": "Butcher's Seal",
+      "rarity": "Mythic",
+      "category": "Meta & Combat",
+      "primary_stat": "Global Attack +30%",
+      "mechanism": "Sát thương & Drop toàn cục",
+      "unique_effect": "+25% All Resource Drops & +15% Attack Speed"
+    }
+  ]
+}

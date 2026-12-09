@@ -1,0 +1,92 @@
+{
+  "base_profile": {
+    "base_max_hp": 150.0,
+    "base_hp_regen_per_sec": 2.0,
+    "base_global_atk": 15.0,
+    "base_armor": 5.0,
+    "base_move_speed_mps": 4.5,
+    "max_move_speed_mps": 9.0,
+    "base_attack_range_m": 3.5,
+    "max_attack_range_m": 7.0,
+    "base_crit_chance": 0.05,
+    "base_crit_mult": 2.0,
+    "base_supercrit_chance": 0.0,
+    "base_supercrit_mult": 3.5,
+    "evasion_hard_cap": 0.75,
+    "block_chance_hard_cap": 0.75,
+    "block_amount_pct_cap": 0.85,
+    "resistance_hard_cap": 0.9,
+    "min_weapon_cd_sec": 0.2
+  },
+  "slots": {
+    "weapon": {
+      "start": 1,
+      "max": 5,
+      "unlock_map": {
+        "2": "Island 1 Boss",
+        "3": "Deep Mines Step 4",
+        "4": "Deep Mines Step 6",
+        "5": "VIP 4 (F2P D19 or Paid)"
+      }
+    },
+    "accessory": {
+      "start": 1,
+      "max": 3,
+      "unlock_map": {
+        "2": "Early Quest",
+        "3": "VIP 10"
+      }
+    },
+    "amulet_crystal": {
+      "start": 1,
+      "max": 4,
+      "unlock_map": {
+        "1": "Island 9 Crystal Guardian",
+        "2": "Soul Tree Page 4",
+        "3": "Soul Tree Page 4",
+        "4": "Crystal Pass or VIP 8"
+      }
+    }
+  },
+  "stat_categories_count": {
+    "survival": 10,
+    "offense": 8,
+    "elemental_atk_def_utility": 18,
+    "meta_farming": 13,
+    "total": 49
+  },
+  "milestone_benchmarks": [
+    {
+      "island": 1,
+      "phase": "FTUE",
+      "final_hp": 275,
+      "final_atk": 27.5,
+      "effective_dps": 28.88,
+      "visual_scale": 1.0
+    },
+    {
+      "island": 5,
+      "phase": "Early-Mid",
+      "final_hp": 11954,
+      "final_atk": 1115.73,
+      "effective_dps": 1394.66,
+      "visual_scale": 1.35
+    },
+    {
+      "island": 10,
+      "phase": "Mid-Late",
+      "final_hp": 2192400,
+      "final_atk": 210105.0,
+      "effective_dps": 386593.0,
+      "visual_scale": 1.75
+    },
+    {
+      "island": 17,
+      "phase": "Endgame",
+      "final_hp": 1034550000,
+      "final_atk": 87362000.0,
+      "effective_dps": 352424000.0,
+      "visual_scale": 2.2
+    }
+  ]
+}

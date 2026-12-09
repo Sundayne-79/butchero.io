@@ -1,0 +1,478 @@
+{
+  "pity_rules": {
+    "Epic": {
+      "unlock_chest_lv": 1,
+      "hard_pity": 10
+    },
+    "Legendary": {
+      "unlock_chest_lv": 5,
+      "hard_pity": 30
+    },
+    "Divine": {
+      "unlock_chest_lv": 10,
+      "hard_pity": 50
+    },
+    "Mythic": {
+      "unlock_chest_lv": 15,
+      "base_rate_at_unlock": 0.005,
+      "max_rate_at_lv25": 0.05,
+      "soft_pity_start": 80,
+      "soft_pity_step": 0.01,
+      "hard_pity": 100
+    }
+  },
+  "chest_drop_tables": [
+    {
+      "chest_level": 1,
+      "xp_note": "0 XP (Đảo 1)",
+      "probabilities": {
+        "Common": 0.6,
+        "Uncommon": 0.28,
+        "Rare": 0.1,
+        "Epic": 0.02,
+        "Legendary": 0.0,
+        "Divine": 0.0,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 2,
+      "xp_note": "100 XP (Đảo 1-2)",
+      "probabilities": {
+        "Common": 0.5865,
+        "Uncommon": 0.2715,
+        "Rare": 0.1115,
+        "Epic": 0.0305,
+        "Legendary": 0.0,
+        "Divine": 0.0,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 3,
+      "xp_note": "300 XP (Đảo 2)",
+      "probabilities": {
+        "Common": 0.573,
+        "Uncommon": 0.263,
+        "Rare": 0.123,
+        "Epic": 0.041,
+        "Legendary": 0.0,
+        "Divine": 0.0,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 4,
+      "xp_note": "600 XP (Đảo 3)",
+      "probabilities": {
+        "Common": 0.5595,
+        "Uncommon": 0.2545,
+        "Rare": 0.1345,
+        "Epic": 0.0515,
+        "Legendary": 0.0,
+        "Divine": 0.0,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 5,
+      "xp_note": "1,000 XP (Mở Legendary!)",
+      "probabilities": {
+        "Common": 0.536,
+        "Uncommon": 0.246,
+        "Rare": 0.146,
+        "Epic": 0.062,
+        "Legendary": 0.01,
+        "Divine": 0.0,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 6,
+      "xp_note": "1,400 XP (Đảo 4)",
+      "probabilities": {
+        "Common": 0.51,
+        "Uncommon": 0.2375,
+        "Rare": 0.1575,
+        "Epic": 0.0725,
+        "Legendary": 0.0225,
+        "Divine": 0.0,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 7,
+      "xp_note": "1,900 XP (Đảo 5)",
+      "probabilities": {
+        "Common": 0.484,
+        "Uncommon": 0.229,
+        "Rare": 0.169,
+        "Epic": 0.083,
+        "Legendary": 0.035,
+        "Divine": 0.0,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 8,
+      "xp_note": "2,500 XP (Đảo 6)",
+      "probabilities": {
+        "Common": 0.458,
+        "Uncommon": 0.2205,
+        "Rare": 0.1805,
+        "Epic": 0.0935,
+        "Legendary": 0.0475,
+        "Divine": 0.0,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 9,
+      "xp_note": "3,100 XP (Đảo 7)",
+      "probabilities": {
+        "Common": 0.432,
+        "Uncommon": 0.212,
+        "Rare": 0.192,
+        "Epic": 0.104,
+        "Legendary": 0.06,
+        "Divine": 0.0,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 10,
+      "xp_note": "3,750 XP (Mở Divine!)",
+      "probabilities": {
+        "Common": 0.401,
+        "Uncommon": 0.2035,
+        "Rare": 0.2035,
+        "Epic": 0.1145,
+        "Legendary": 0.0725,
+        "Divine": 0.005,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 11,
+      "xp_note": "4,450 XP (Đảo 8-9)",
+      "probabilities": {
+        "Common": 0.3665,
+        "Uncommon": 0.195,
+        "Rare": 0.215,
+        "Epic": 0.125,
+        "Legendary": 0.085,
+        "Divine": 0.0135,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 12,
+      "xp_note": "5,250 XP (Đảo 9)",
+      "probabilities": {
+        "Common": 0.332,
+        "Uncommon": 0.1865,
+        "Rare": 0.2265,
+        "Epic": 0.1355,
+        "Legendary": 0.0975,
+        "Divine": 0.022,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 13,
+      "xp_note": "6,050 XP (Đảo 10)",
+      "probabilities": {
+        "Common": 0.2975,
+        "Uncommon": 0.178,
+        "Rare": 0.238,
+        "Epic": 0.146,
+        "Legendary": 0.11,
+        "Divine": 0.0305,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 14,
+      "xp_note": "6,900 XP (Đảo 11)",
+      "probabilities": {
+        "Common": 0.263,
+        "Uncommon": 0.1695,
+        "Rare": 0.2495,
+        "Epic": 0.1565,
+        "Legendary": 0.1225,
+        "Divine": 0.039,
+        "Mythic": 0.0
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 15,
+      "xp_note": "7,800 XP (★ Mở Mythic!)",
+      "probabilities": {
+        "Common": 0.2395,
+        "Uncommon": 0.161,
+        "Rare": 0.245,
+        "Epic": 0.167,
+        "Legendary": 0.135,
+        "Divine": 0.0475,
+        "Mythic": 0.005
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 16,
+      "xp_note": "8,700 XP (Đảo 12)",
+      "probabilities": {
+        "Common": 0.2165,
+        "Uncommon": 0.1525,
+        "Rare": 0.2405,
+        "Epic": 0.1775,
+        "Legendary": 0.1475,
+        "Divine": 0.056,
+        "Mythic": 0.0095
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 17,
+      "xp_note": "9,700 XP (Đảo 13)",
+      "probabilities": {
+        "Common": 0.1935,
+        "Uncommon": 0.144,
+        "Rare": 0.236,
+        "Epic": 0.188,
+        "Legendary": 0.16,
+        "Divine": 0.0645,
+        "Mythic": 0.014
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 18,
+      "xp_note": "10,700 XP (Đảo 13-14)",
+      "probabilities": {
+        "Common": 0.1705,
+        "Uncommon": 0.1355,
+        "Rare": 0.2315,
+        "Epic": 0.1985,
+        "Legendary": 0.1725,
+        "Divine": 0.073,
+        "Mythic": 0.0185
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 19,
+      "xp_note": "11,800 XP (Đảo 14)",
+      "probabilities": {
+        "Common": 0.1475,
+        "Uncommon": 0.127,
+        "Rare": 0.227,
+        "Epic": 0.209,
+        "Legendary": 0.185,
+        "Divine": 0.0815,
+        "Mythic": 0.023
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 20,
+      "xp_note": "12,900 XP (Đảo 15)",
+      "probabilities": {
+        "Common": 0.1245,
+        "Uncommon": 0.1185,
+        "Rare": 0.2225,
+        "Epic": 0.2195,
+        "Legendary": 0.1975,
+        "Divine": 0.09,
+        "Mythic": 0.0275
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 21,
+      "xp_note": "14,000 XP (Đảo 15)",
+      "probabilities": {
+        "Common": 0.1015,
+        "Uncommon": 0.11,
+        "Rare": 0.218,
+        "Epic": 0.23,
+        "Legendary": 0.21,
+        "Divine": 0.0985,
+        "Mythic": 0.032
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 22,
+      "xp_note": "15,200 XP (Đảo 16)",
+      "probabilities": {
+        "Common": 0.0785,
+        "Uncommon": 0.1015,
+        "Rare": 0.2135,
+        "Epic": 0.2405,
+        "Legendary": 0.2225,
+        "Divine": 0.107,
+        "Mythic": 0.0365
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 23,
+      "xp_note": "16,400 XP (Đảo 16)",
+      "probabilities": {
+        "Common": 0.0555,
+        "Uncommon": 0.093,
+        "Rare": 0.209,
+        "Epic": 0.251,
+        "Legendary": 0.235,
+        "Divine": 0.1155,
+        "Mythic": 0.041
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 24,
+      "xp_note": "17,650 XP (Đảo 17)",
+      "probabilities": {
+        "Common": 0.0325,
+        "Uncommon": 0.0845,
+        "Rare": 0.2045,
+        "Epic": 0.2615,
+        "Legendary": 0.2475,
+        "Divine": 0.124,
+        "Mythic": 0.0455
+      },
+      "sum_check": 1.0
+    },
+    {
+      "chest_level": 25,
+      "xp_note": "18,950 XP (★ Max Cap!)",
+      "probabilities": {
+        "Common": 0.0095,
+        "Uncommon": 0.076,
+        "Rare": 0.2,
+        "Epic": 0.272,
+        "Legendary": 0.26,
+        "Divine": 0.1325,
+        "Mythic": 0.05
+      },
+      "sum_check": 1.0
+    }
+  ],
+  "blacksmith_evolution": [
+    {
+      "rarity": "Common",
+      "sharpen_pts": 1,
+      "evolve_mats": 10,
+      "required_soul_tier": "Common Souls",
+      "required_soul_count": "500",
+      "magic_dust_cost": 0
+    },
+    {
+      "rarity": "Uncommon",
+      "sharpen_pts": 3,
+      "evolve_mats": 25,
+      "required_soul_tier": "Common Souls",
+      "required_soul_count": "1500",
+      "magic_dust_cost": 50
+    },
+    {
+      "rarity": "Rare",
+      "sharpen_pts": 10,
+      "evolve_mats": 60,
+      "required_soul_tier": "Uncommon Souls",
+      "required_soul_count": "800",
+      "magic_dust_cost": 200
+    },
+    {
+      "rarity": "Epic",
+      "sharpen_pts": 30,
+      "evolve_mats": 150,
+      "required_soul_tier": "Rare Souls",
+      "required_soul_count": "400",
+      "magic_dust_cost": 600
+    },
+    {
+      "rarity": "Legendary",
+      "sharpen_pts": 100,
+      "evolve_mats": 400,
+      "required_soul_tier": "Epic + Legendary Souls",
+      "required_soul_count": "150 Epic + 5 Legendary",
+      "magic_dust_cost": 1500
+    },
+    {
+      "rarity": "Divine",
+      "sharpen_pts": 300,
+      "evolve_mats": 900,
+      "required_soul_tier": "Legendary + Divine Souls",
+      "required_soul_count": "20 Legendary + 2 Divine",
+      "magic_dust_cost": 3500
+    },
+    {
+      "rarity": "Mythic",
+      "sharpen_pts": 1000,
+      "evolve_mats": 2000,
+      "required_soul_tier": "Divine + Chaotic Souls",
+      "required_soul_count": "10 Divine + 1 Chaotic",
+      "magic_dust_cost": 10000
+    }
+  ],
+  "rewarded_video_placements": [
+    {
+      "placement_key": "RV_FLOATING_BUFF",
+      "name": "Floating Stat Buff",
+      "cooldown_sec": 180,
+      "daily_cap": 20,
+      "reward": "+25% Global ATK & HP trong 3 phút (scale Đảo 1-17)"
+    },
+    {
+      "placement_key": "RV_GEODE_SPEEDUP",
+      "name": "Geode Timer Speedup",
+      "cooldown_sec": 1800,
+      "daily_cap": 4,
+      "reward": "Giảm 30 phút ấp Geode"
+    },
+    {
+      "placement_key": "RV_TOWER_TICKET",
+      "name": "Extra Boss Tower Ticket",
+      "cooldown_sec": 3600,
+      "daily_cap": 2,
+      "reward": "+1 Vé Boss Tower / lượt (tối đa 2 vé RV + 3 vé free = 5 vé/ngày)"
+    },
+    {
+      "placement_key": "RV_BOSS_REVIVAL",
+      "name": "Boss Revival",
+      "cooldown_sec": 900,
+      "daily_cap": 3,
+      "reward": "Hồi sinh 100% HP ngay tại chỗ đánh Gate Boss"
+    },
+    {
+      "placement_key": "RV_SHOP_REFRESH",
+      "name": "Shop Refresh + Free Chest",
+      "cooldown_sec": 7200,
+      "daily_cap": 2,
+      "reward": "Làm mới Shop & mở 1 Rương trang bị miễn phí"
+    },
+    {
+      "placement_key": "RV_OFFLINE_DOUBLE",
+      "name": "Offline Reward x2",
+      "cooldown_sec": 14400,
+      "daily_cap": 2,
+      "reward": "Nhân đôi (x2) Souls & Flat Stats khi AFK >= 40 phút (tối đa theo VIP Cap)"
+    }
+  ]
+}

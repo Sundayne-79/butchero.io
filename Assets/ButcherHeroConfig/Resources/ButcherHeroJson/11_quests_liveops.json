@@ -1,0 +1,182 @@
+{
+  "deep_mines_questline": [
+    {
+      "step": 1,
+      "name": "Dọn dẹp Lối vào Hầm mỏ",
+      "location": "Đảo 2 (Canyon)",
+      "objective": "Tiêu diệt 30 quái vật Canyon Stalker",
+      "rewards": "50 Gems + 500 Common Souls",
+      "feature_unlock": "Mở khóa Khu vực Khai khoáng Sâu"
+    },
+    {
+      "step": 2,
+      "name": "Thu thập Quặng & Gỗ cứng",
+      "location": "Đảo 2 (Canyon)",
+      "objective": "Chặt 20 cây / khai thác mỏ tài nguyên Đảo 2",
+      "rewards": "100 Common Souls + 10 Evolve Stones",
+      "feature_unlock": "MỞ KHÓA THỢ RÈN (BLACKSMITH FORGE)"
+    },
+    {
+      "step": 3,
+      "name": "Thử nghiệm Lò rèn Cổ",
+      "location": "Thợ rèn (Blacksmith)",
+      "objective": "Nâng cấp hoặc mài 1 trang bị bất kỳ tại Thợ rèn",
+      "rewards": "100 Gems + 20 Mảnh Vũ khí Pierce (Hiếm)",
+      "feature_unlock": "Kích hoạt Cơ chế Mài & Nâng cấp Trang bị"
+    },
+    {
+      "step": 4,
+      "name": "Phá vỡ Giáp đá Hắc ám",
+      "location": "Đảo 2 (Canyon)",
+      "objective": "Tiêu diệt 10 Rock Shell Golem bằng vũ khí hệ Pierce",
+      "rewards": "75 Gems + 300 Uncommon Souls",
+      "feature_unlock": "MỞ KHÓA Ô TRANG BỊ VŨ KHÍ 3 (WEAPON SLOT 3)"
+    },
+    {
+      "step": 5,
+      "name": "Kho báu Thợ mỏ Bỏ hoang",
+      "location": "Đảo 1 & Đảo 2",
+      "objective": "Tìm và mở 3 Rương ẩn trên bản đồ Đảo 1–2",
+      "rewards": "150 Gems + 1 Rương Gear miễn phí",
+      "feature_unlock": "Kích hoạt Radar Dò Tìm Rương Bản Đồ"
+    },
+    {
+      "step": 6,
+      "name": "Quyết chiến Thủ lĩnh Hầm ngục",
+      "location": "Đảo 2 (Canyon Gate)",
+      "objective": "Hạ gục Gate Guardian Đảo 2 (Boss Cửa ải)",
+      "rewards": "200 Gems + 1.000 Uncommon Souls",
+      "feature_unlock": "MỞ KHÓA Ô TRANG BỊ VŨ KHÍ 4 (WEAPON SLOT 4)"
+    }
+  ],
+  "island_medals_summary": {
+    "total_medals": 51,
+    "max_total_global_buff": 3.23,
+    "tiers": [
+      {
+        "tier": "Tier 1 (Đồng)",
+        "title": "Người Khai hoang (Island Pioneer)",
+        "goal_per_island": "Dọn sạch 100% quái vật trên đảo 1 lần",
+        "global_atk_hp_buff_per_island": 0.03,
+        "total_17_islands_buff": 0.51
+      },
+      {
+        "tier": "Tier 2 (Bạc)",
+        "title": "Chủ nhân Hòn đảo (Island Conqueror)",
+        "goal_per_island": "Dọn sạch 100% quái vật trên đảo 5 lần",
+        "global_atk_hp_buff_per_island": 0.06,
+        "total_17_islands_buff": 1.02
+      },
+      {
+        "tier": "Tier 3 (Vàng)",
+        "title": "Bá chủ Tối cao (Island Sovereign)",
+        "goal_per_island": "Dọn sạch 100% quái vật trên đảo 15 lần",
+        "global_atk_hp_buff_per_island": 0.1,
+        "total_17_islands_buff": 1.7
+      }
+    ]
+  },
+  "daily_quests": [
+    {
+      "quest_id": "D_QUEST_01",
+      "name": "Điểm danh Hằng ngày (Daily Login)",
+      "requirement": "Đăng nhập vào game trong ngày",
+      "activity_points": 20,
+      "base_reward": "200 Common Souls",
+      "vip_points": 5
+    },
+    {
+      "quest_id": "D_QUEST_02",
+      "name": "Quét sạch Quái vật (Monster Slayer)",
+      "requirement": "Tiêu diệt tích lũy 100 quái vật bất kỳ",
+      "activity_points": 20,
+      "base_reward": "20 Gems + 500 Common Souls",
+      "vip_points": 0
+    },
+    {
+      "quest_id": "D_QUEST_03",
+      "name": "Thu hoạch & Khai khoáng (Resource Gathering)",
+      "requirement": "Khai thác 30 mỏ tài nguyên hoặc chặt cây",
+      "activity_points": 20,
+      "base_reward": "20 Gems + 10 Đá Cường hóa",
+      "vip_points": 0
+    },
+    {
+      "quest_id": "D_QUEST_04",
+      "name": "Nâng cấp Sức mạnh (Forge & Upgrade)",
+      "requirement": "Nâng 1 Node Cây Linh hồn hoặc Mài 1 Trang bị",
+      "activity_points": 20,
+      "base_reward": "20 Gems + 100 Bụi Ma thuật",
+      "vip_points": 0
+    },
+    {
+      "quest_id": "D_QUEST_05",
+      "name": "Xem Quảng cáo & Mở Rương (Ad & Chest)",
+      "requirement": "Xem 1 Video thưởng hoặc Mở 1 Rương đồ",
+      "activity_points": 20,
+      "base_reward": "20 Gems + 1 Vé Boss Tower",
+      "vip_points": 0
+    }
+  ],
+  "daily_completion_bonus": {
+    "required_activity_points": 100,
+    "vip_points": 6,
+    "gems": 50,
+    "free_chest": 1
+  },
+  "daily_rv_vip_bonus": {
+    "rv_count_required": 4,
+    "vip_per_rv": 1,
+    "max_daily_vip": 4
+  },
+  "weekly_7day_streak_bonus": {
+    "days": 7,
+    "vip_points": 25,
+    "gems": 200,
+    "mythic_chest_keys": 1
+  },
+  "league_2h_rank_rewards": [
+    {
+      "rank_bracket": "Top 1 (Hạng 1)",
+      "gems": 1000,
+      "gear_shards": "1 Mảnh Vũ khí Thần thoại (Mythic)",
+      "souls_reward": "2 Linh hồn Thần thánh (Divine Souls)",
+      "vip_points": 50
+    },
+    {
+      "rank_bracket": "Top 2–3 (Hạng 2-3)",
+      "gems": 600,
+      "gear_shards": "15 Mảnh Trang bị Truyền thuyết (Legendary)",
+      "souls_reward": "1 Linh hồn Thần thánh (Divine Soul)",
+      "vip_points": 30
+    },
+    {
+      "rank_bracket": "Top 4–10 (Hạng 4-10)",
+      "gems": 350,
+      "gear_shards": "8 Mảnh Trang bị Truyền thuyết (Legendary)",
+      "souls_reward": "3 Linh hồn Truyền thuyết (Legendary Souls)",
+      "vip_points": 15
+    },
+    {
+      "rank_bracket": "Top 11–25 (Hạng 11-25)",
+      "gems": 200,
+      "gear_shards": "15 Mảnh Trang bị Sử thi (Epic)",
+      "souls_reward": "1 Linh hồn Truyền thuyết (Legendary Soul)",
+      "vip_points": 5
+    },
+    {
+      "rank_bracket": "Top 26–50 (Hạng 26-50)",
+      "gems": 100,
+      "gear_shards": "10 Mảnh Trang bị Sử thi (Epic)",
+      "souls_reward": "500 Linh hồn Hiếm (Rare Souls)",
+      "vip_points": 0
+    },
+    {
+      "rank_bracket": "Top 51–100 (Hạng 51-100)",
+      "gems": 50,
+      "gear_shards": "5 Mảnh Trang bị Sử thi (Epic)",
+      "souls_reward": "200 Linh hồn Hiếm (Rare Souls)",
+      "vip_points": 0
+    }
+  ]
+}

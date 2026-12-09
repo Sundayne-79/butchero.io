@@ -1,0 +1,39 @@
+{
+  "performance_safety_guardrails": {
+    "target_taps_per_20m_session_max": 60,
+    "atomic_batch_transactions": true,
+    "loadout_swap_cooldown_sec": 1.5,
+    "preserve_weapon_cd_ratio_on_swap": true,
+    "max_concurrent_damage_popups": 25,
+    "damage_popup_merge_window_sec": 0.15,
+    "compact_number_threshold": 10000
+  },
+  "hard_lock_protection_rules": [
+    "currently_equipped",
+    "assigned_to_any_of_3_loadouts",
+    "pinned_by_player",
+    "rarity_legendary_or_higher"
+  ],
+  "auto_sharpen_defaults": {
+    "Common": "ON",
+    "Uncommon": "ON",
+    "Rare": "OPTIONAL_OFF",
+    "Epic": "CONFIRM_POPUP",
+    "Legendary": "HARD_LOCK_OFF",
+    "Divine": "HARD_LOCK_OFF",
+    "Mythic": "HARD_LOCK_OFF"
+  },
+  "auto_salvage_crystal_defaults": {
+    "Common": "ON",
+    "Uncommon": "ON",
+    "Rare": "OPTIONAL_OFF",
+    "Epic": "CONFIRM_POPUP",
+    "Legendary": "HARD_LOCK_OFF"
+  },
+  "smart_compare_tooltip_layers": [
+    "1_raw_stat_delta",
+    "2_effective_island_counter_delta_priority",
+    "3_synergy_and_empty_slot_warning",
+    "4_gate_boss_ehp_impact_preview"
+  ]
+}

@@ -1,0 +1,192 @@
+{
+  "vip_points_per_usd": 10,
+  "soft_vip_f2p_sources": {
+    "daily_login_vip": 5,
+    "daily_quests_5_of_5_vip": 6,
+    "daily_rv_4x_vip": 4,
+    "daily_base_total": 15,
+    "weekly_7day_streak_vip": 25,
+    "weekly_total_vip": 130,
+    "weekly_avg_per_day": 18.57,
+    "d1_starter_achievement_vip": 20
+  },
+  "vip_tiers": [
+    {
+      "vip_level": 1,
+      "required_points": 20,
+      "est_usd": 2.0,
+      "f2p_unlock_day": 1,
+      "perks": [
+        "Daily Chest",
+        "5% Multicast x2",
+        "Offline 8h (1.05x)"
+      ]
+    },
+    {
+      "vip_level": 2,
+      "required_points": 100,
+      "est_usd": 10.0,
+      "f2p_unlock_day": 6,
+      "perks": [
+        "+1 Chest Level",
+        "Offline 9h (1.10x)"
+      ]
+    },
+    {
+      "vip_level": 3,
+      "required_points": 200,
+      "est_usd": 20.0,
+      "f2p_unlock_day": 11,
+      "perks": [
+        "Auto Farm (50m/30m)",
+        "10% Daily Stat Cashback",
+        "Offline 10h (1.15x)"
+      ]
+    },
+    {
+      "vip_level": 4,
+      "required_points": 350,
+      "est_usd": 35.0,
+      "f2p_unlock_day": 19,
+      "perks": [
+        "Weapon Slot 5 Unlock",
+        "Offline 12h (1.25x)"
+      ]
+    },
+    {
+      "vip_level": 5,
+      "required_points": 600,
+      "est_usd": 60.0,
+      "f2p_unlock_day": 32,
+      "perks": [
+        "Auto Farm (200m/40m)",
+        "15% Cashback",
+        "12.5% Multicast x3",
+        "Offline 12h (1.35x)"
+      ]
+    },
+    {
+      "vip_level": 6,
+      "required_points": 1000,
+      "est_usd": 100.0,
+      "f2p_unlock_day": null,
+      "perks": [
+        "VIP Island Zone (Island 6)",
+        "Offline 14h (1.45x)"
+      ]
+    },
+    {
+      "vip_level": 7,
+      "required_points": 1500,
+      "est_usd": 150.0,
+      "f2p_unlock_day": null,
+      "perks": [
+        "Daily Chest: Mythic Mushroommancer Helm",
+        "Offline 16h (1.55x)"
+      ]
+    },
+    {
+      "vip_level": 8,
+      "required_points": 2500,
+      "est_usd": 250.0,
+      "f2p_unlock_day": null,
+      "perks": [
+        "Daily Chest: Mythic Shield",
+        "Auto Farm x2 Drops",
+        "Crystal Slot 4",
+        "20% Cashback",
+        "Offline 18h (1.70x)"
+      ]
+    },
+    {
+      "vip_level": 9,
+      "required_points": 4500,
+      "est_usd": 450.0,
+      "f2p_unlock_day": null,
+      "perks": [
+        "+Chest Level Boost",
+        "High Multicast",
+        "Offline 20h (1.85x)"
+      ]
+    },
+    {
+      "vip_level": 10,
+      "required_points": 8000,
+      "est_usd": 800.0,
+      "f2p_unlock_day": null,
+      "perks": [
+        "Accessory Slot 3",
+        "Daily Chest +250%",
+        "17% Multicast x4",
+        "Offline 24h (2.00x)"
+      ]
+    }
+  ],
+  "core_iap_packs": [
+    {
+      "sku": "pack_starter_gem_199",
+      "name": "Starter Gem Pack",
+      "price_usd": 1.99,
+      "vip_points": 20,
+      "type": "consumable",
+      "contents": {
+        "gems": 200,
+        "removes_forced_ads": true
+      }
+    },
+    {
+      "sku": "pack_noads_29",
+      "name": "No Ads Forever Pack",
+      "price_usd": 29.0,
+      "vip_points": 290,
+      "type": "non_consumable",
+      "contents": {
+        "free_buff_cd_sec": 30,
+        "instant_vip_tier": 3
+      }
+    },
+    {
+      "sku": "sub_crystal_pass_18",
+      "name": "Crystal Pass (30 Days)",
+      "price_usd": 18.0,
+      "vip_points": 180,
+      "type": "subscription_30d",
+      "contents": {
+        "max_geodes_add": 6,
+        "geode_timer_min_sub": 10,
+        "daily_enchant_stones_add": 1,
+        "crystal_slot_add": 1
+      }
+    },
+    {
+      "sku": "sub_soul_pass_18",
+      "name": "Soul Pass (30 Days)",
+      "price_usd": 18.0,
+      "vip_points": 180,
+      "type": "subscription_30d",
+      "contents": {
+        "soul_drop_mult": 1.5
+      }
+    },
+    {
+      "sku": "pack_chaotic_soul_2999",
+      "name": "Chaotic Soul Pack",
+      "price_usd": 29.99,
+      "vip_points": 300,
+      "type": "consumable",
+      "contents": {
+        "chaotic_souls": 1
+      }
+    },
+    {
+      "sku": "pack_whale_gems_9999",
+      "name": "Whale Gem Chest",
+      "price_usd": 99.99,
+      "vip_points": 1000,
+      "type": "consumable",
+      "contents": {
+        "gems": 14000
+      }
+    }
+  ]
+}

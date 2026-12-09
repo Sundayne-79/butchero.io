@@ -1,0 +1,241 @@
+{
+  "league_bot_params": {
+    "bucket_size": 100,
+    "join_window_min": 15,
+    "event_duration_min": 120,
+    "base_boss_kill_pts": 100,
+    "reference_event_modifier": 1.3,
+    "anti_snipe_freeze_last_min": 10,
+    "anti_snipe_max_growth_pct": 0.03,
+    "ui_poll_interval_sec": 20,
+    "ghost_replay_priority": true,
+    "rubber_banding_allowed": false
+  },
+  "island_clusters": [
+    {
+      "cluster_id": 1,
+      "islands": [
+        4,
+        5,
+        6
+      ],
+      "real_target": 25,
+      "bots": 75,
+      "score_scale": 1.0,
+      "bot_split": {
+        "pacer": 3,
+        "competitive": 12,
+        "casual": 30,
+        "sleeper": 30
+      }
+    },
+    {
+      "cluster_id": 2,
+      "islands": [
+        7,
+        8,
+        9
+      ],
+      "real_target": 20,
+      "bots": 80,
+      "score_scale": 1.4,
+      "bot_split": {
+        "pacer": 3,
+        "competitive": 13,
+        "casual": 32,
+        "sleeper": 32
+      }
+    },
+    {
+      "cluster_id": 3,
+      "islands": [
+        10,
+        11,
+        12,
+        13
+      ],
+      "real_target": 15,
+      "bots": 85,
+      "score_scale": 2.0,
+      "bot_split": {
+        "pacer": 3,
+        "competitive": 14,
+        "casual": 34,
+        "sleeper": 34
+      }
+    },
+    {
+      "cluster_id": 4,
+      "islands": [
+        14,
+        15,
+        16,
+        17
+      ],
+      "real_target": 10,
+      "bots": 90,
+      "score_scale": 3.0,
+      "bot_split": {
+        "pacer": 4,
+        "competitive": 14,
+        "casual": 36,
+        "sleeper": 36
+      }
+    }
+  ],
+  "bot_personas_cluster1": [
+    {
+      "persona": "pacer",
+      "weight": 0.04,
+      "target_score_range": [
+        20000,
+        32000
+      ],
+      "time_weights_120m": {
+        "0_15": 0.25,
+        "15_30": 0.25,
+        "30_60": 0.25,
+        "60_90": 0.18,
+        "90_110": 0.05,
+        "110_120": 0.02
+      }
+    },
+    {
+      "persona": "competitive",
+      "weight": 0.16,
+      "target_score_range": [
+        9500,
+        19500
+      ],
+      "time_weights_120m": {
+        "0_15": 0.2,
+        "15_30": 0.25,
+        "30_60": 0.2,
+        "60_90": 0.2,
+        "90_110": 0.12,
+        "110_120": 0.03
+      }
+    },
+    {
+      "persona": "casual",
+      "weight": 0.4,
+      "target_score_range": [
+        3200,
+        9000
+      ],
+      "time_weights_120m": {
+        "0_15": 0.35,
+        "15_30": 0.35,
+        "30_60": 0.2,
+        "60_90": 0.1,
+        "90_110": 0.0,
+        "110_120": 0.0
+      }
+    },
+    {
+      "persona": "sleeper",
+      "weight": 0.4,
+      "target_score_range": [
+        260,
+        3000
+      ],
+      "time_weights_120m": {
+        "0_15": 0.7,
+        "15_30": 0.3,
+        "30_60": 0.0,
+        "60_90": 0.0,
+        "90_110": 0.0,
+        "110_120": 0.0
+      }
+    }
+  ],
+  "contextual_offers_guard": {
+    "fail_trigger_count": 2,
+    "global_cooldown_hours": 12,
+    "max_popups_per_session": 1,
+    "max_popups_per_24h": 2,
+    "block_during_boss_combat": true
+  },
+  "contextual_offers": [
+    {
+      "offer_id": "OFFER_01",
+      "name": "Gate Boss Counter Pack",
+      "trigger": "2_consecutive_gate_boss_losses",
+      "price_usd": 2.99,
+      "orig_usd": 9.99,
+      "vip_points": 30,
+      "expiry_hours": 2,
+      "cooldown_hours": 48
+    },
+    {
+      "offer_id": "OFFER_02",
+      "name": "Deep Mines Fast-Track",
+      "trigger": "deep_mines_quest_unlock",
+      "price_usd": 4.99,
+      "orig_usd": 14.99,
+      "vip_points": 50,
+      "expiry_hours": 4,
+      "cooldown_hours": -1
+    },
+    {
+      "offer_id": "OFFER_03",
+      "name": "Demonic Forge Starter",
+      "trigger": "island_9_unlock",
+      "price_usd": 9.99,
+      "orig_usd": 29.99,
+      "vip_points": 100,
+      "expiry_hours": 6,
+      "cooldown_hours": -1
+    },
+    {
+      "offer_id": "OFFER_04",
+      "name": "VIP 4 Gap-Closer (Slot 5)",
+      "trigger": "vip_points_250_to_349",
+      "price_usd": 6.99,
+      "orig_usd": 19.99,
+      "vip_points": 70,
+      "expiry_hours": 24,
+      "cooldown_hours": 168
+    },
+    {
+      "offer_id": "OFFER_05",
+      "name": "League Sprint Booster",
+      "trigger": "league_start_or_rank_11_18_at_60m",
+      "price_usd": 3.99,
+      "orig_usd": 11.99,
+      "vip_points": 40,
+      "expiry_hours": 1,
+      "cooldown_hours": 2
+    },
+    {
+      "offer_id": "OFFER_06",
+      "name": "Enchant Pity Rescue Pack",
+      "trigger": "5_consecutive_enchant_fails",
+      "price_usd": 14.99,
+      "orig_usd": 49.99,
+      "vip_points": 150,
+      "expiry_hours": 3,
+      "cooldown_hours": 72
+    },
+    {
+      "offer_id": "OFFER_07",
+      "name": "Boss Tower Titan Pack",
+      "trigger": "daily_5_tower_tickets_depleted",
+      "price_usd": 7.99,
+      "orig_usd": 24.99,
+      "vip_points": 80,
+      "expiry_hours": 4,
+      "cooldown_hours": 72
+    },
+    {
+      "offer_id": "OFFER_08",
+      "name": "Comeback Win-back Pack",
+      "trigger": "return_after_7d_afk",
+      "price_usd": 1.99,
+      "orig_usd": 9.99,
+      "vip_points": 20,
+      "expiry_hours": 24,
+      "cooldown_hours": 720
+    }
+  ]
+}

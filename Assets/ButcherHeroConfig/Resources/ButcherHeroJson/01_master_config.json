@@ -1,0 +1,91 @@
+{
+  "schema_version": "2.1.5-audited",
+  "generated_at": "2026-12-09",
+  "global_balance": {
+    "base_mob_hp": 100.0,
+    "base_mob_atk": 12.0,
+    "island_hp_growth_factor": 2.15,
+    "island_atk_growth_factor": 1.92,
+    "gate_boss_hp_mult": 14.0,
+    "gate_boss_atk_mult": 2.6,
+    "gate_boss_ttk_benchmark_sec": 18,
+    "tower_boss_ttk_benchmark_sec": 22,
+    "anti_cheese_delay_sec": 5.0,
+    "anti_cheese_regen_pct_per_sec": 0.05,
+    "base_crit_mult": 2.0,
+    "base_supercrit_mult": 3.5,
+    "supercrit_rule": "independent_tier2_roll_after_crit",
+    "vip_points_per_usd": 10,
+    "base_geode_timer_min": 60,
+    "base_geode_cap": 3
+  },
+  "counter_matrix": [
+    {
+      "tier": "super_weak",
+      "label": "Siêu Khắc chế",
+      "resistance": -0.9,
+      "damage_mult": 1.9
+    },
+    {
+      "tier": "weak",
+      "label": "Khắc chế",
+      "resistance": -0.5,
+      "damage_mult": 1.5
+    },
+    {
+      "tier": "neutral",
+      "label": "Trung tính",
+      "resistance": 0.0,
+      "damage_mult": 1.0
+    },
+    {
+      "tier": "resist",
+      "label": "Kháng",
+      "resistance": 0.5,
+      "damage_mult": 0.5
+    },
+    {
+      "tier": "super_resist",
+      "label": "Siêu Kháng",
+      "resistance": 0.9,
+      "damage_mult": 0.1
+    }
+  ],
+  "rarity_multipliers": [
+    {
+      "rarity": "Common",
+      "stat_mult": 1.0,
+      "color_hex": "#BDBDBD"
+    },
+    {
+      "rarity": "Uncommon",
+      "stat_mult": 1.4,
+      "color_hex": "#4CAF50"
+    },
+    {
+      "rarity": "Rare",
+      "stat_mult": 2.1,
+      "color_hex": "#2196F3"
+    },
+    {
+      "rarity": "Epic",
+      "stat_mult": 3.2,
+      "color_hex": "#9C27B0"
+    },
+    {
+      "rarity": "Legendary",
+      "stat_mult": 5.0,
+      "color_hex": "#FFC107"
+    },
+    {
+      "rarity": "Divine",
+      "stat_mult": 7.5,
+      "color_hex": "#F44336"
+    },
+    {
+      "rarity": "Mythic",
+      "stat_mult": 12.0,
+      "color_hex": "#FF6D00"
+    }
+  ]
+}

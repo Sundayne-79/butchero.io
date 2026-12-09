@@ -1,0 +1,61 @@
+{
+  "constants": {
+    "armor_k_base": 50.0,
+    "island_atk_growth_factor": 1.92,
+    "armor_dr_cap": 0.75,
+    "evasion_hard_cap": 0.75,
+    "aoe_evasion_mult": 0.5,
+    "combined_res_cap": 0.9,
+    "block_chance_cap": 0.75,
+    "block_amount_pct_cap": 0.85,
+    "min_damage_floor_pct": 0.005,
+    "min_damage_floor_abs": 1.0,
+    "regen_circle_rate_pct_per_sec": 0.15,
+    "boss_atk_interval_sec": 1.8,
+    "boss_telegraph_mult": 1.8,
+    "death_save_cooldown_sec": 30.0,
+    "death_save_iframes_sec": 1.0
+  },
+  "mitigation_pipeline_order": [
+    "1_raw_incoming_damage",
+    "2_evasion_roll_cap_75pct_half_vs_aoe",
+    "3_hyperbolic_armor_curve_cap_75pct",
+    "4_multiplicative_type_and_universal_res_cap_90pct",
+    "5_block_roll_cap_75pct_reduce_max_85pct_minus_flat",
+    "6_damage_floor_0.5pct_death_save_and_thorns"
+  ],
+  "sustain_modifiers": {
+    "standard_combat": {
+      "regen_mult": 1.0,
+      "lifesteal_mult": 1.0
+    },
+    "regen_circle": {
+      "bonus_max_hp_pct_per_sec": 0.15,
+      "lifesteal_mult": 1.0
+    },
+    "event_iron_skin": {
+      "regen_mult": 0.25,
+      "lifesteal_mult": 0.25
+    },
+    "event_titans_burden": {
+      "regen_mult": 0.0,
+      "lifesteal_mult": 0.0
+    },
+    "event_bloodthirst": {
+      "regen_mult": 0.0,
+      "lifesteal_mult": 2.5
+    },
+    "boss_venom_hydra": {
+      "regen_mult": 0.6,
+      "lifesteal_mult": 1.0
+    }
+  },
+  "edge_case_rules": {
+    "hybrid_boss_damage": "split_by_skill_or_50_50_separate_pipelines",
+    "thorns_reflect_flag": "isReflected=true_never_triggers_boss_reflect_shield",
+    "death_save_order": "after_damage_floor_clamp_hp_to_1_grant_1s_iframes",
+    "respawn_island": "regen_circle_2s_delay_keep_loot_and_rv_buff",
+    "boss_tower_loss": "do_not_consume_boss_ticket_on_defeat",
+    "anti_cheese_reset": "any_hero_damage_gt_0_resets_5s_timer"
+  }
+}

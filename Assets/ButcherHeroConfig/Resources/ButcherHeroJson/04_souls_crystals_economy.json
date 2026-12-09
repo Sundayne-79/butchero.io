@@ -1,0 +1,144 @@
+{
+  "soul_tiers": [
+    {
+      "tier": "Common",
+      "soul_tree_total_sink": 12140000,
+      "sources": [
+        "Regular Mobs",
+        "Resource Trees (Islands 1-17)"
+      ]
+    },
+    {
+      "tier": "Uncommon",
+      "soul_tree_total_sink": 3280000,
+      "sources": [
+        "Regular Mobs",
+        "Resource Trees (Islands 2+)"
+      ]
+    },
+    {
+      "tier": "Rare",
+      "soul_tree_total_sink": 84400,
+      "sources": [
+        "Elite Mobs",
+        "Mid Islands"
+      ]
+    },
+    {
+      "tier": "Epic",
+      "soul_tree_total_sink": 22400,
+      "sources": [
+        "Gear Spawners",
+        "Mini-Bosses"
+      ]
+    },
+    {
+      "tier": "Legendary",
+      "soul_tree_total_sink": 616,
+      "sources": [
+        "Gate Guardians",
+        "Boss Tower"
+      ]
+    },
+    {
+      "tier": "Divine",
+      "soul_tree_total_sink": 42,
+      "sources": [
+        "Enhanced Bosses",
+        "Boss Tower Arena 2-3"
+      ]
+    },
+    {
+      "tier": "Chaotic",
+      "soul_tree_total_sink": 19,
+      "sources": [
+        "Hidden Chests",
+        "Achievements",
+        "Soul Essence (18k-30k trees)",
+        "Shop ($29.99)"
+      ]
+    }
+  ],
+  "geode_gacha": {
+    "base_spawn_timer_min": 60,
+    "min_spawn_timer_min": 30,
+    "base_storage_cap": 3,
+    "max_storage_cap": 30,
+    "total_weight": 151,
+    "drops": [
+      {
+        "rarity": "Common",
+        "weight": 100,
+        "probability": 0.662252,
+        "salvage_dust": 10
+      },
+      {
+        "rarity": "Uncommon",
+        "weight": 35,
+        "probability": 0.231788,
+        "salvage_dust": 25
+      },
+      {
+        "rarity": "Rare",
+        "weight": 10,
+        "probability": 0.066225,
+        "salvage_dust": 75
+      },
+      {
+        "rarity": "Epic",
+        "weight": 5,
+        "probability": 0.033113,
+        "salvage_dust": 250
+      },
+      {
+        "rarity": "Legendary",
+        "weight": 1,
+        "probability": 0.006623,
+        "salvage_dust": 1000
+      }
+    ]
+  },
+  "crystal_enchanting": {
+    "max_level_legendary": 5,
+    "base_success_rate": 0.19,
+    "pity_cap_with_soul_node": 100,
+    "max_dust_cashback_pct": 0.6,
+    "levels": [
+      {
+        "level": 1,
+        "success_rate": 0.19,
+        "magic_dust_cost": 200,
+        "stone_cost": 1,
+        "pity_cap": 100
+      },
+      {
+        "level": 2,
+        "success_rate": 0.19,
+        "magic_dust_cost": 450,
+        "stone_cost": 1,
+        "pity_cap": 100
+      },
+      {
+        "level": 3,
+        "success_rate": 0.19,
+        "magic_dust_cost": 900,
+        "stone_cost": 2,
+        "pity_cap": 100
+      },
+      {
+        "level": 4,
+        "success_rate": 0.19,
+        "magic_dust_cost": 1800,
+        "stone_cost": 2,
+        "pity_cap": 100
+      },
+      {
+        "level": 5,
+        "success_rate": 0.19,
+        "magic_dust_cost": 3500,
+        "stone_cost": 3,
+        "pity_cap": 100
+      }
+    ]
+  }
+}

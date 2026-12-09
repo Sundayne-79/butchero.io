@@ -1,0 +1,331 @@
+{
+  "constants": {
+    "offline_income_rate_pct": 0.35,
+    "offline_base_cap_hours": 8,
+    "offline_min_trigger_min": 10,
+    "offline_rv_double_min": 40,
+    "offline_rv_mult": 2.0,
+    "offline_gear_drop_allowed": false,
+    "server_time_utc_required": true,
+    "max_client_clock_drift_sec": 300,
+    "quiet_hours_local": {
+      "start": "22:00",
+      "end": "08:00",
+      "defer_to": "08:15"
+    },
+    "max_local_pushes_per_day": 3
+  },
+  "vip_offline_caps": [
+    {
+      "vip": 0,
+      "cap_hours": 8,
+      "efficiency_mult": 1.0
+    },
+    {
+      "vip": 1,
+      "cap_hours": 8,
+      "efficiency_mult": 1.05
+    },
+    {
+      "vip": 2,
+      "cap_hours": 9,
+      "efficiency_mult": 1.1
+    },
+    {
+      "vip": 3,
+      "cap_hours": 10,
+      "efficiency_mult": 1.15
+    },
+    {
+      "vip": 4,
+      "cap_hours": 12,
+      "efficiency_mult": 1.25
+    },
+    {
+      "vip": 5,
+      "cap_hours": 12,
+      "efficiency_mult": 1.35
+    },
+    {
+      "vip": 6,
+      "cap_hours": 14,
+      "efficiency_mult": 1.45
+    },
+    {
+      "vip": 7,
+      "cap_hours": 16,
+      "efficiency_mult": 1.55
+    },
+    {
+      "vip": 8,
+      "cap_hours": 18,
+      "efficiency_mult": 1.7
+    },
+    {
+      "vip": 9,
+      "cap_hours": 20,
+      "efficiency_mult": 1.85
+    },
+    {
+      "vip": 10,
+      "cap_hours": 24,
+      "efficiency_mult": 2.0
+    }
+  ],
+  "island_offline_yields": [
+    {
+      "island_id": 1,
+      "name": "Meadowlands",
+      "soul_tier": "Common",
+      "flat_hp_per_hr": 10.0,
+      "flat_atk_per_hr": 1.0,
+      "souls_per_hr": 60,
+      "f2p_8h_hp": 80,
+      "f2p_8h_atk": 8,
+      "f2p_8h_souls": 480,
+      "elite_10_charges_min": 6.7
+    },
+    {
+      "island_id": 2,
+      "name": "Dusty Gulch",
+      "soul_tier": "Common - Uncommon",
+      "flat_hp_per_hr": 18.0,
+      "flat_atk_per_hr": 1.8,
+      "souls_per_hr": 69,
+      "f2p_8h_hp": 144,
+      "f2p_8h_atk": 14,
+      "f2p_8h_souls": 552,
+      "elite_10_charges_min": 8.3
+    },
+    {
+      "island_id": 3,
+      "name": "Crystal Tundra",
+      "soul_tier": "Uncommon",
+      "flat_hp_per_hr": 32.4,
+      "flat_atk_per_hr": 3.2,
+      "souls_per_hr": 79,
+      "f2p_8h_hp": 259,
+      "f2p_8h_atk": 26,
+      "f2p_8h_souls": 632,
+      "elite_10_charges_min": 10.0
+    },
+    {
+      "island_id": 4,
+      "name": "Desert Mines",
+      "soul_tier": "Uncommon - Rare",
+      "flat_hp_per_hr": 58.3,
+      "flat_atk_per_hr": 5.6,
+      "souls_per_hr": 91,
+      "f2p_8h_hp": 466,
+      "f2p_8h_atk": 45,
+      "f2p_8h_souls": 728,
+      "elite_10_charges_min": 11.7
+    },
+    {
+      "island_id": 5,
+      "name": "Sun Isles",
+      "soul_tier": "Rare",
+      "flat_hp_per_hr": 105.0,
+      "flat_atk_per_hr": 10.0,
+      "souls_per_hr": 105,
+      "f2p_8h_hp": 840,
+      "f2p_8h_atk": 80,
+      "f2p_8h_souls": 840,
+      "elite_10_charges_min": 13.3
+    },
+    {
+      "island_id": 6,
+      "name": "Candyland",
+      "soul_tier": "Rare",
+      "flat_hp_per_hr": 189.0,
+      "flat_atk_per_hr": 17.9,
+      "souls_per_hr": 121,
+      "f2p_8h_hp": 1512,
+      "f2p_8h_atk": 143,
+      "f2p_8h_souls": 968,
+      "elite_10_charges_min": 15.0
+    },
+    {
+      "island_id": 7,
+      "name": "Pirate Shores",
+      "soul_tier": "Rare - Epic",
+      "flat_hp_per_hr": 340.1,
+      "flat_atk_per_hr": 31.8,
+      "souls_per_hr": 139,
+      "f2p_8h_hp": 2721,
+      "f2p_8h_atk": 254,
+      "f2p_8h_souls": 1112,
+      "elite_10_charges_min": 16.7
+    },
+    {
+      "island_id": 8,
+      "name": "Shroomvale",
+      "soul_tier": "Epic",
+      "flat_hp_per_hr": 612.2,
+      "flat_atk_per_hr": 56.6,
+      "souls_per_hr": 160,
+      "f2p_8h_hp": 4898,
+      "f2p_8h_atk": 453,
+      "f2p_8h_souls": 1280,
+      "elite_10_charges_min": 18.3
+    },
+    {
+      "island_id": 9,
+      "name": "Ember Isles",
+      "soul_tier": "Epic",
+      "flat_hp_per_hr": 1102.0,
+      "flat_atk_per_hr": 100.8,
+      "souls_per_hr": 184,
+      "f2p_8h_hp": 8816,
+      "f2p_8h_atk": 806,
+      "f2p_8h_souls": 1472,
+      "elite_10_charges_min": 20.0
+    },
+    {
+      "island_id": 10,
+      "name": "Lost Ship",
+      "soul_tier": "Epic - Legendary",
+      "flat_hp_per_hr": 1983.6,
+      "flat_atk_per_hr": 179.4,
+      "souls_per_hr": 211,
+      "f2p_8h_hp": 15869,
+      "f2p_8h_atk": 1435,
+      "f2p_8h_souls": 1688,
+      "elite_10_charges_min": 21.7
+    },
+    {
+      "island_id": 11,
+      "name": "Hundred Graves",
+      "soul_tier": "Legendary",
+      "flat_hp_per_hr": 3570.5,
+      "flat_atk_per_hr": 319.3,
+      "souls_per_hr": 243,
+      "f2p_8h_hp": 28564,
+      "f2p_8h_atk": 2554,
+      "f2p_8h_souls": 1944,
+      "elite_10_charges_min": 23.3
+    },
+    {
+      "island_id": 12,
+      "name": "Sunken Ruins",
+      "soul_tier": "Legendary",
+      "flat_hp_per_hr": 6426.8,
+      "flat_atk_per_hr": 568.4,
+      "souls_per_hr": 279,
+      "f2p_8h_hp": 51414,
+      "f2p_8h_atk": 4547,
+      "f2p_8h_souls": 2232,
+      "elite_10_charges_min": 25.0
+    },
+    {
+      "island_id": 13,
+      "name": "Iron Citadel",
+      "soul_tier": "Legendary",
+      "flat_hp_per_hr": 11568.3,
+      "flat_atk_per_hr": 1011.7,
+      "souls_per_hr": 321,
+      "f2p_8h_hp": 92546,
+      "f2p_8h_atk": 8094,
+      "f2p_8h_souls": 2568,
+      "elite_10_charges_min": 26.7
+    },
+    {
+      "island_id": 14,
+      "name": "Deity Village",
+      "soul_tier": "Legendary - Divine",
+      "flat_hp_per_hr": 20823.0,
+      "flat_atk_per_hr": 1800.8,
+      "souls_per_hr": 369,
+      "f2p_8h_hp": 166584,
+      "f2p_8h_atk": 14406,
+      "f2p_8h_souls": 2952,
+      "elite_10_charges_min": 28.3
+    },
+    {
+      "island_id": 15,
+      "name": "Land of the Damned",
+      "soul_tier": "Divine",
+      "flat_hp_per_hr": 37481.3,
+      "flat_atk_per_hr": 3205.4,
+      "souls_per_hr": 425,
+      "f2p_8h_hp": 299850,
+      "f2p_8h_atk": 25643,
+      "f2p_8h_souls": 3400,
+      "elite_10_charges_min": 30.0
+    },
+    {
+      "island_id": 16,
+      "name": "Nightwood",
+      "soul_tier": "Divine",
+      "flat_hp_per_hr": 67466.4,
+      "flat_atk_per_hr": 5705.6,
+      "souls_per_hr": 488,
+      "f2p_8h_hp": 539731,
+      "f2p_8h_atk": 45645,
+      "f2p_8h_souls": 3904,
+      "elite_10_charges_min": 31.7
+    },
+    {
+      "island_id": 17,
+      "name": "Vampire's Sanctum",
+      "soul_tier": "Divine - Chaotic",
+      "flat_hp_per_hr": 121439.5,
+      "flat_atk_per_hr": 10155.9,
+      "souls_per_hr": 561,
+      "f2p_8h_hp": 971516,
+      "f2p_8h_atk": 81247,
+      "f2p_8h_souls": 4488,
+      "elite_10_charges_min": 33.3
+    }
+  ],
+  "local_push_notifications": [
+    {
+      "push_id": "PUSH_01",
+      "trigger": "offline_cap_100pct",
+      "cap": "1_per_afk_cycle",
+      "copy_vi": "Kho chiến lợi phẩm đã đầy! Vào nhận x2 Souls & chỉ số trước khi tràn!"
+    },
+    {
+      "push_id": "PUSH_02",
+      "trigger": "geode_storage_full",
+      "cap": "2_per_day",
+      "copy_vi": "3 hòm Geode đã sẵn sàng đập! Vào săn Pha lê Legendary ngay!"
+    },
+    {
+      "push_id": "PUSH_03",
+      "trigger": "daily_reset_0830_local",
+      "cap": "1_per_day",
+      "copy_vi": "3 vé Boss Tower & +15 điểm VIP miễn phí hôm nay đã mở!"
+    },
+    {
+      "push_id": "PUSH_04",
+      "trigger": "2h_before_reset_if_quests_incomplete",
+      "cap": "1_per_day",
+      "copy_vi": "Bạn chỉ còn thiếu vài bước để nhận +6 VIP miễn phí hôm nay!"
+    },
+    {
+      "push_id": "PUSH_05",
+      "trigger": "10m_before_league_start",
+      "cap": "per_league_event",
+      "copy_vi": "Đấu trường League sắp mở! Săn Boss đua Top nhận mảnh Mythic!"
+    },
+    {
+      "push_id": "PUSH_06",
+      "trigger": "2h_afk_10_spawner_charges",
+      "cap": "1_per_day",
+      "copy_vi": "Quái trên đảo đã tích đầy 10x Charges — 1 chém ăn trọn gấp 10!"
+    },
+    {
+      "push_id": "PUSH_07",
+      "trigger": "48h_inactive_churn_rescue",
+      "cap": "1_at_48h",
+      "copy_vi": "Gã Đồ Tể đang đói! Vào nhận ngay quà hồi quy & rương trang bị miễn phí!"
+    },
+    {
+      "push_id": "PUSH_08",
+      "trigger": "7d_inactive_winback",
+      "cap": "1_at_7d",
+      "copy_vi": "Hòn đảo mới và 100 Gems chào mừng trở lại đang chờ bạn!"
+    }
+  ]
+}
