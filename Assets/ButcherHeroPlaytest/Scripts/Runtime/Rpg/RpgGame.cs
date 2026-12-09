@@ -1,0 +1,830 @@
+// Butcher Hero: Idle RPG - Bản chơi 3D góc nhìn từ trên (placeholder art).
+// Số liệu: đảo/quái/boss/giáp/rương/trang bị đều lấy từ GameMasterDatabaseSO qua PlaytestSimulation.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ButcherHero.Config;
+using UnityEngine;
+
+namespace ButcherHero.Playtest.Rpg
+{
+    public partial class RpgGame : MonoBehaviour
+    {
+        private const string SaveKey = "ButcherHero.Rpg.Save.v1";
+        private const float IslandRadius = 30f;
+        private static readonly Vector3 GatePos = new Vector3(0, 0, 25f);
+
+        [Tooltip("Để trống: tự load Resources/ButcherHero/GameMasterDatabaseSO hoặc dựng từ JSON.")]
+        public GameMasterDatabaseSO database;
+        public PlaytestTuning tuning = new PlaytestTuning();
+
+        [Header("RPG Tuning")]
+        public int maxAliveMobs = 8;
+        [Tooltip("Nhân với actual_spawner_cd_sec trong bestiary (nhỏ hơn = quái hồi nhanh hơn).")]
+        public float spawnCooldownScale = 0.3f;
+        public float aggroRange = 8f;
+        public float leashRange = 16f;
+        public int hiddenChestKeys = 3;
+        public float autoIdleDelaySec = 1.2f;
+        public Vector3 cameraOffset = new Vector3(0, 13f, -10f);
+
+        // state
+        private PlaytestSimulation _sim;
+        private string _fatal;
+        private Transform _world;
+        private Camera _cam;
+        private Light _sun;
+        private RpgHeroView _hero;
+        private readonly List<RpgEnemy> _enemies = new List<RpgEnemy>();
+        private readonly List<RpgProjectile> _projectiles = new List<RpgProjectile>();
+        private readonly List<RpgTelegraph> _telegraphs = new List<RpgTelegraph>();
+        private readonly List<RpgPickup> _pickups = new List<RpgPickup>();
+        private readonly List<RpgHiddenChest> _chests = new List<RpgHiddenChest>();
+        private readonly List<RpgFloatText> _floats = new List<RpgFloatText>();
+        private readonly List<RepresentativeEnemyEntry> _mobPool = new List<RepresentativeEnemyEntry>();
+        private Vector3[] _spawners;
+        private float[] _spawnerCd;
+        private Transform _gateRing;
+        private RpgEnemy _boss;
+        private float _bossElapsed;
+        private float _idleTimer;
+        private bool _auto = true;
+        private float _zoom = 1f;
+        private float _autosave;
+        private int _builtIsland = -1;
+        private BiomeStyle _biome;
+        private float _pendingTravelTimer = -1f;
+
+        public PlaytestSimulation Sim => _sim;
+
+        // ===================================================== LIFECYCLE
+        private void Start()
+        {
+            try
+            {
+                if (database == null) database = GameDatabaseLoader.Load();
+                foreach (var l in GameDatabaseLoader.LastLoadLog) Debug.Log("[ButcherHero] " + l);
+                if (database.islands == null || database.islands.islands.Count == 0)
+                    throw new Exception("Không có dữ liệu đảo (02_islands_1_17.json). Kiểm tra package Newtonsoft & Console.");
+
+                var save = LoadSave();
+                _sim = new PlaytestSimulation(database, tuning, save);
+                _sim.HeroHp = _sim.Stats.maxHp;
+                if (save != null) _sim.ApplyOfflineIncome(DateTime.UtcNow);
+                _sim.OnLog += m => Banner(m, 3f);
+
+                SetupCameraAndLight();
+                BuildIsland();
+                _sim.AddLog($"Đảo {_sim.Island.island_id}: {_sim.Island.name}. Hạ {tuning.killsToUnlockBoss} quái rồi tới Cổng Boss.");
+                InitHud();
+            }
+            catch (Exception ex)
+            {
+                _fatal = ex.Message;
+                Debug.LogException(ex);
+            }
+        }
+
+        private void OnApplicationPause(bool pause) { if (pause) WriteSave(); }
+        private void OnApplicationQuit() => WriteSave();
+        private void OnDisable() => WriteSave();
+
+        private static PlaytestSave LoadSave()
+        {
+            var json = PlayerPrefs.GetString(SaveKey, "");
+            if (string.IsNullOrEmpty(json)) return null;
+            try { return JsonUtility.FromJson<PlaytestSave>(json); } catch { return null; }
+        }
+
+        private void WriteSave()
+        {
+            if (_sim == null) return;
+            _sim.Save.lastSaveUtcTicks = DateTime.UtcNow.Ticks;
+            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(_sim.Save));
+            PlayerPrefs.Save();
+        }
+
+        private void ResetSave()
+        {
+            PlayerPrefs.DeleteKey(SaveKey);
+            _sim = new PlaytestSimulation(database, tuning, new PlaytestSave());
+            _sim.OnLog += m => Banner(m, 3f);
+            _builtIsland = -1;
+            BuildIsland();
+            Banner("Đã reset save", 2f);
+        }
+
+        // ===================================================== WORLD BUILD
+        private void SetupCameraAndLight()
+        {
+            _cam = Camera.main;
+            if (_cam == null)
+            {
+                var camGo = new GameObject("Main Camera");
+                camGo.tag = "MainCamera";
+                _cam = camGo.AddComponent<Camera>();
+            }
+            _cam.clearFlags = CameraClearFlags.SolidColor;
+            _cam.fieldOfView = 50f;
+            _cam.farClipPlane = 300f;
+
+            _sun = FindAnyObjectByType<Light>();
+            if (_sun == null || _sun.type != LightType.Directional)
+            {
+                var lgo = new GameObject("Sun");
+                _sun = lgo.AddComponent<Light>();
+                _sun.type = LightType.Directional;
+            }
+            _sun.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+            _sun.intensity = 1.15f;
+            _sun.shadows = LightShadows.Soft;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+        }
+
+        private void BuildIsland()
+        {
+            if (_world != null) Destroy(_world.gameObject);
+            _enemies.Clear(); _projectiles.Clear(); _telegraphs.Clear(); _pickups.Clear(); _chests.Clear(); _floats.Clear();
+            _boss = null;
+
+            var isl = _sim.Island;
+            _builtIsland = isl.island_id;
+            _biome = RpgArt.Biome(isl.island_id);
+            _world = new GameObject($"Island {isl.island_id} - {isl.name}").transform;
+            var rng = new System.Random(isl.island_id * 7919);
+
+            _cam.backgroundColor = _biome.sky;
+            RenderSettings.ambientLight = _biome.ambient * 0.75f;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = _biome.sky;
+            RenderSettings.fogStartDistance = 45f;
+            RenderSettings.fogEndDistance = 110f;
+            _sun.color = isl.island_id >= 15 ? new Color(1f, 0.75f, 0.75f) : isl.island_id == 16 ? new Color(0.7f, 0.8f, 1f) : Color.white;
+
+            // biển + đảo
+            RpgArt.Prim(PrimitiveType.Cube, _world, new Vector3(0, -0.8f, 0), new Vector3(400f, 0.2f, 400f), _biome.water, "Sea");
+            RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(0, -0.45f, 0), new Vector3(IslandRadius * 2f + 3f, 0.4f, IslandRadius * 2f + 3f), _biome.groundEdge, "Shore");
+            RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(0, -0.25f, 0), new Vector3(IslandRadius * 2f, 0.25f, IslandRadius * 2f), _biome.ground, "Ground");
+            for (int i = 0; i < 40; i++)
+            {
+                var p = RandomOnIsland(rng, 2f, IslandRadius - 2f);
+                var patch = RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(p.x, 0.0f, p.z), new Vector3(3f + (float)rng.NextDouble() * 4f, 0.02f, 2f + (float)rng.NextDouble() * 3f),
+                    Color.Lerp(_biome.ground, _biome.groundEdge, 0.25f + (float)rng.NextDouble() * 0.2f));
+                patch.transform.rotation = Quaternion.Euler(0, (float)rng.NextDouble() * 180f, 0);
+            }
+
+            // trang trí (tránh tâm, cổng, đường đi)
+            for (int i = 0; i < 38; i++)
+            {
+                var p = RandomOnIsland(rng, 7f, IslandRadius - 1.5f);
+                if (Vector3.Distance(p, GatePos) < 7f) continue;
+                RpgArt.BuildDecor(_biome, _world, p, rng);
+            }
+
+            BuildGate(isl);
+
+            // rương ẩn = hidden_chests của đảo
+            for (int i = 0; i < isl.hidden_chests; i++)
+            {
+                string id = $"{isl.island_id}_{i}";
+                var p = RandomOnIsland(rng, 12f, IslandRadius - 3f);
+                var root = new GameObject($"HiddenChest {id}").transform;
+                root.SetParent(_world, false);
+                root.position = p;
+                root.rotation = Quaternion.Euler(0, (float)rng.NextDouble() * 360f, 0);
+                RpgArt.Prim(PrimitiveType.Cube, root, new Vector3(0, 0.35f, 0), new Vector3(1.1f, 0.7f, 0.75f), new Color(0.55f, 0.33f, 0.15f));
+                RpgArt.Prim(PrimitiveType.Cube, root, new Vector3(0, 0.35f, 0.38f), new Vector3(0.2f, 0.25f, 0.05f), new Color(1f, 0.85f, 0.3f));
+                var lidPivot = new GameObject("LidPivot").transform;
+                lidPivot.SetParent(root, false);
+                lidPivot.localPosition = new Vector3(0, 0.7f, -0.37f);
+                RpgArt.Prim(PrimitiveType.Cube, lidPivot, new Vector3(0, 0.12f, 0.37f), new Vector3(1.15f, 0.25f, 0.8f), new Color(0.45f, 0.27f, 0.12f));
+                bool opened = _sim.Save.openedHiddenChests.Contains(id);
+                if (opened) lidPivot.localRotation = Quaternion.Euler(-110f, 0, 0);
+                _chests.Add(new RpgHiddenChest { root = root, lid = lidPivot, id = id, opened = opened, openT = opened ? 1f : 0f });
+            }
+
+            // nhóm quái của đảo (representative_enemies), bỏ Gate Guardian
+            _mobPool.Clear();
+            _mobPool.AddRange(database.enemiesBestiary.representative_enemies.Where(e => e.island_id == isl.island_id && !e.archetype.StartsWith("Gate")));
+            if (_mobPool.Count == 0)
+            {
+                _mobPool.Add(new RepresentativeEnemyEntry
+                {
+                    enemy_id = "GEN_" + isl.island_id, island_id = isl.island_id, name = $"{isl.name} Brute", archetype = "Standard Bruiser",
+                    actual_hp = (long)isl.mob_hp, actual_atk = isl.mob_atk, actual_spawner_cd_sec = isl.spawner_cd_sec
+                });
+            }
+
+            // spawner vòng quanh đảo
+            _spawners = new Vector3[maxAliveMobs];
+            _spawnerCd = new float[maxAliveMobs];
+            for (int i = 0; i < maxAliveMobs; i++)
+            {
+                float ang = (i / (float)maxAliveMobs) * Mathf.PI * 2f + 0.3f;
+                float r = 11f + (i % 3) * 5f;
+                _spawners[i] = new Vector3(Mathf.Cos(ang) * r, 0, Mathf.Sin(ang) * r);
+                if (Vector3.Distance(_spawners[i], GatePos) < 8f) _spawners[i] = _spawners[i] * 0.6f;
+                _spawnerCd[i] = 0.2f + i * 0.25f;
+            }
+
+            // hero
+            var heroRoot = new GameObject("Hero").transform;
+            heroRoot.SetParent(_world, false);
+            heroRoot.position = Vector3.zero;
+            _hero = new RpgHeroView { root = heroRoot };
+            _hero.body = RpgArt.BuildHero(heroRoot, out _hero.weaponPivot, out _hero.blade);
+            RefreshHeroLook();
+            _sim.HeroHp = _sim.Stats.maxHp;
+            _cam.transform.position = heroRoot.position + cameraOffset;
+            _cam.transform.LookAt(heroRoot.position + Vector3.up);
+        }
+
+        private void BuildGate(IslandEntry isl)
+        {
+            var gate = new GameObject("Boss Gate").transform;
+            gate.SetParent(_world, false);
+            gate.position = GatePos;
+            Color stone = Color.Lerp(_biome.groundEdge, Color.gray, 0.5f);
+            RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(-2.6f, 2.2f, 1.5f), new Vector3(1f, 4.4f, 1f), stone);
+            RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(2.6f, 2.2f, 1.5f), new Vector3(1f, 4.4f, 1f), stone);
+            RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(0, 4.7f, 1.5f), new Vector3(6.4f, 0.8f, 1.2f), stone);
+            RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(0, 4.7f, 0.85f), new Vector3(1.2f, 0.6f, 0.1f), new Color(0.8f, 0.1f, 0.1f));
+            _gateRing = RpgArt.Prim(PrimitiveType.Cylinder, gate, new Vector3(0, 0.04f, 0), new Vector3(5f, 0.03f, 5f), new Color(0.6f, 0.15f, 0.15f), "GateRing").transform;
+        }
+
+        private static Vector3 RandomOnIsland(System.Random rng, float minR, float maxR)
+        {
+            double a = rng.NextDouble() * Math.PI * 2;
+            double r = Math.Sqrt(minR * minR + rng.NextDouble() * (maxR * maxR - minR * minR));
+            return new Vector3((float)(Math.Cos(a) * r), 0, (float)(Math.Sin(a) * r));
+        }
+
+        /// <summary>Màu lưỡi dao theo độ hiếm, kích thước hero theo milestone visual_scale (08_hero_stats_spec).</summary>
+        private void RefreshHeroLook()
+        {
+            if (_hero == null) return;
+            var w = database.equipment.GetWeapon(_sim.Save.weaponId);
+            var rar = w != null ? database.masterConfig.rarity_multipliers.Find(r => r.rarity == w.rarity) : null;
+            _hero.blade.sharedMaterial = RpgArt.Mat(rar != null ? RpgArt.Hex(rar.color_hex, Color.gray) : new Color(0.8f, 0.8f, 0.85f));
+            _hero.root.localScale = Vector3.one * HeroVisualScale();
+        }
+
+        private float HeroVisualScale()
+        {
+            var ms = database.heroStats.milestone_benchmarks;
+            if (ms == null || ms.Count == 0) return 1f;
+            int island = _sim.Save.unlockedIsland;
+            if (island <= ms[0].island) return ms[0].visual_scale;
+            for (int i = 1; i < ms.Count; i++)
+            {
+                if (island <= ms[i].island)
+                    return Mathf.Lerp(ms[i - 1].visual_scale, ms[i].visual_scale, (island - ms[i - 1].island) / (float)Mathf.Max(1, ms[i].island - ms[i - 1].island));
+            }
+            return ms[ms.Count - 1].visual_scale;
+        }
+
+        // ===================================================== SPAWN
+        private RpgEnemy SpawnEnemy(RepresentativeEnemyEntry rep, Vector3 pos, bool boss, int spawner)
+        {
+            var arch = database.enemiesBestiary.archetypes.Find(a => a.name == rep.archetype);
+            var e = new RpgEnemy { name = rep.name, isBoss = boss, home = pos, spawnerIndex = spawner };
+            e.ApplyArchetype(arch);
+            e.maxHp = e.hp = Math.Max(1, rep.actual_hp);
+            e.atk = rep.actual_atk;
+            if (boss)
+            {
+                e.scale = 1.25f;
+                e.attackInterval = _sim.BossAttackInterval;
+                e.moveSpeed = 2.4f;
+            }
+            else if (e.archetype.StartsWith("Tank")) e.scale = 1.15f;
+            else if (e.archetype.StartsWith("Elite")) e.scale = 1.1f;
+            else if (e.archetype.StartsWith("Swarm")) e.scale = 0.9f;
+
+            e.root = new GameObject(boss ? $"BOSS {rep.name}" : rep.name).transform;
+            e.root.SetParent(_world, false);
+            e.root.position = pos;
+            e.root.rotation = Quaternion.Euler(0, UnityEngine.Random.Range(0, 360f), 0);
+            e.root.localScale = Vector3.one * e.scale;
+            Color tint = boss ? Color.Lerp(_biome.enemyTint, new Color(0.7f, 0.1f, 0.15f), 0.5f) : _biome.enemyTint;
+            e.body = RpgArt.BuildEnemy(e.root, e.archetype, tint, out e.height);
+            e.height *= e.scale;
+            e.attackTimer = e.attackInterval * UnityEngine.Random.Range(0.6f, 1f);
+            e.wanderTarget = pos;
+            _enemies.Add(e);
+            return e;
+        }
+
+        private void UpdateSpawners(float dt)
+        {
+            if (_boss != null) return;
+            for (int i = 0; i < _spawners.Length; i++)
+            {
+                if (_enemies.Any(e => e.spawnerIndex == i)) continue;
+                _spawnerCd[i] -= dt;
+                if (_spawnerCd[i] > 0f) continue;
+                var rep = _mobPool[UnityEngine.Random.Range(0, _mobPool.Count)];
+                var pos = _spawners[i] + new Vector3(UnityEngine.Random.Range(-2f, 2f), 0, UnityEngine.Random.Range(-2f, 2f));
+                if (_hero != null && Vector3.Distance(pos, _hero.root.position) < 5f) { _spawnerCd[i] = 1f; continue; }
+                SpawnEnemy(rep, pos, false, i);
+                var arch = database.enemiesBestiary.archetypes.Find(a => a.name == rep.archetype);
+                _spawnerCd[i] = Mathf.Max(1.5f, rep.actual_spawner_cd_sec * spawnCooldownScale * (arch != null ? arch.spawn_cd_mult : 1f));
+            }
+        }
+
+        // ===================================================== BOSS
+        public bool BossReady => _boss == null && !_hero.Dead && _sim.Save.killsOnIsland >= tuning.killsToUnlockBoss;
+
+        private void StartBoss()
+        {
+            if (!BossReady) return;
+            var isl = _sim.Island;
+            var rep = database.enemiesBestiary.representative_enemies.Find(e => e.island_id == isl.island_id && e.archetype.StartsWith("Gate"));
+            var bossRep = new RepresentativeEnemyEntry
+            {
+                name = rep != null ? rep.name : $"{isl.name} Guardian",
+                archetype = "Gate Guardian",
+                actual_hp = (long)_sim.BossHp(isl),
+                actual_atk = isl.gate_boss_atk
+            };
+            // dọn quái thường, mở đấu trường trước cổng
+            foreach (var e in _enemies) Destroy(e.root.gameObject);
+            _enemies.Clear();
+            _telegraphs.ForEach(t => Destroy(t.disc.gameObject));
+            _telegraphs.Clear();
+            _boss = SpawnEnemy(bossRep, GatePos + new Vector3(0, 0, -3f), true, -1);
+            _boss.state = AiState.Aggro;
+            _bossElapsed = 0f;
+            _sim.HeroHp = _sim.Stats.maxHp;
+            Banner($"GATE BOSS: {_boss.name}!  Né vùng đỏ!", 3f);
+        }
+
+        private void EndBoss(bool win)
+        {
+            if (_boss == null) return;
+            string name = _boss.name;
+            if (win)
+            {
+                bool unlocked = _sim.GrantBossKill(name, _bossElapsed);
+                for (int i = 0; i < 12; i++) SpawnPickup(_boss.root.position + Vector3.up * 2f, i % 4 == 0);
+                if (unlocked)
+                {
+                    RefreshHeroLook();
+                    Banner($"ĐẢO MỚI: {database.islands.GetIsland(_sim.Save.unlockedIsland)?.name}!", 4f);
+                    if (_sim.Save.autoAdvance) _pendingTravelTimer = 3f;
+                }
+            }
+            else
+            {
+                Banner($"Thua {name}. Nâng cấp rồi thử lại!", 3f);
+                if (_boss.root != null) Destroy(_boss.root.gameObject);
+                _enemies.Remove(_boss);
+            }
+            _telegraphs.ForEach(t => Destroy(t.disc.gameObject));
+            _telegraphs.Clear();
+            _boss = null;
+            for (int i = 0; i < _spawnerCd.Length; i++) _spawnerCd[i] = 1f + i * 0.3f;
+        }
+
+        public void TravelTo(int islandId)
+        {
+            if (_boss != null) EndBoss(false);
+            _sim.TravelTo(islandId);
+            BuildIsland();
+            Banner($"Đảo {_sim.Island.island_id}: {_sim.Island.name}", 3f);
+        }
+
+        // ===================================================== UPDATE
+        private void Update()
+        {
+            if (_sim == null || _fatal != null) return;
+            float dt = Time.deltaTime;
+            float time = Time.time;
+
+            if (_builtIsland != _sim.Save.currentIsland) BuildIsland();
+            if (_pendingTravelTimer > 0f)
+            {
+                _pendingTravelTimer -= dt;
+                if (_pendingTravelTimer <= 0f) TravelTo(_sim.Save.unlockedIsland);
+            }
+
+            var st = _sim.Stats;
+            Vector2 input = ReadMoveInput();
+            bool manual = input.sqrMagnitude > 0.01f;
+            _idleTimer = manual ? 0f : _idleTimer + dt;
+
+            // ---------- hero
+            bool moving = false;
+            if (_hero.Dead)
+            {
+                _hero.respawnTimer -= dt;
+                if (_hero.respawnTimer <= 0f)
+                {
+                    _hero.respawnTimer = 0f;
+                    _hero.root.position = Vector3.zero;
+                    _hero.body.localRotation = Quaternion.identity;
+                    _sim.HeroHp = st.maxHp;
+                }
+            }
+            else
+            {
+                _sim.HeroHp = Math.Min(st.maxHp, _sim.HeroHp + st.regenPerSec * dt);
+                float speed = database.heroStats.base_profile.base_move_speed_mps * 1.3f;
+                Vector3 move = Vector3.zero;
+                if (manual) move = new Vector3(input.x, 0, input.y);
+                else if (_auto && _idleTimer > autoIdleDelaySec) move = AutoMoveDir(st);
+                if (move.sqrMagnitude > 0.001f)
+                {
+                    moving = true;
+                    move = Vector3.ClampMagnitude(move, 1f);
+                    var p = _hero.root.position + move * speed * dt;
+                    if (p.magnitude > IslandRadius - 1f) p = p.normalized * (IslandRadius - 1f);
+                    _hero.root.position = p;
+                    _hero.root.rotation = Quaternion.Slerp(_hero.root.rotation, Quaternion.LookRotation(move), dt * 14f);
+                }
+
+                // auto-attack mục tiêu gần nhất trong tầm
+                float range = database.heroStats.base_profile.base_attack_range_m * 0.6f + 0.6f;
+                _hero.target = NearestEnemy(_hero.root.position, range + 0.5f);
+                _hero.attackTimer -= dt;
+                if (_hero.target != null)
+                {
+                    var to = _hero.target.root.position - _hero.root.position; to.y = 0;
+                    if (!moving && to.sqrMagnitude > 0.01f) _hero.root.rotation = Quaternion.Slerp(_hero.root.rotation, Quaternion.LookRotation(to), dt * 14f);
+                    if (_hero.attackTimer <= 0f)
+                    {
+                        _hero.attackTimer = st.weaponCd;
+                        _hero.Swing();
+                        HitEnemy(_hero.target, _sim.RollHeroHit(out bool crit), crit);
+                        // Cut: chém lan quái sát bên (50%)
+                        var w = database.equipment.GetWeapon(_sim.Save.weaponId);
+                        if (w != null && w.archetype == "Cut")
+                            foreach (var e in _enemies.Where(x => x != _hero.target && x.Alive && Vector3.Distance(x.root.position, _hero.target.root.position) < 1.8f).ToList())
+                                HitEnemy(e, _sim.RollHeroHit(out bool c2) * 0.5f, c2);
+                    }
+                }
+
+                // rương ẩn
+                foreach (var c in _chests)
+                {
+                    if (c.opened || Vector3.Distance(c.root.position, _hero.root.position) > 1.8f) continue;
+                    c.opened = true;
+                    _sim.Save.openedHiddenChests.Add(c.id);
+                    _sim.Save.chestKeys += hiddenChestKeys;
+                    Float(c.root.position + Vector3.up * 1.5f, $"+{hiddenChestKeys} Keys", new Color(1f, 0.85f, 0.3f), 1.4f);
+                    Banner("Tìm thấy rương ẩn!", 2f);
+                    for (int i = 0; i < 3; i++) SpawnPickup(c.root.position + Vector3.up, true);
+                }
+
+                // vào cổng boss
+                if (BossReady && Vector3.Distance(new Vector3(_hero.root.position.x, 0, _hero.root.position.z), GatePos) < 2.6f) StartBoss();
+            }
+            _hero.Animate(dt, moving, time);
+
+            // ---------- enemies
+            UpdateSpawners(dt);
+            for (int i = _enemies.Count - 1; i >= 0; i--)
+            {
+                var e = _enemies[i];
+                if (!e.Alive)
+                {
+                    e.Animate(dt, time);
+                    if (e.deathTimer > 0.45f) { Destroy(e.root.gameObject); _enemies.RemoveAt(i); }
+                    continue;
+                }
+                UpdateEnemy(e, dt);
+                e.Animate(dt, time);
+            }
+
+            if (_boss != null)
+            {
+                _bossElapsed += dt;
+                if (_hero.Dead) EndBoss(false);
+                else if (_bossElapsed >= _sim.BossTimeLimit) { Banner("Hết giờ!", 2f); EndBoss(false); }
+            }
+
+            UpdateTelegraphs(dt);
+            UpdateProjectiles(dt);
+            UpdatePickups(dt);
+            UpdateChestsAnim(dt);
+
+            for (int i = _floats.Count - 1; i >= 0; i--)
+            {
+                var f = _floats[i];
+                f.t += dt;
+                f.world += Vector3.up * dt * 1.6f;
+                _floats[i] = f;
+                if (f.t > 1f) _floats.RemoveAt(i);
+            }
+
+            // cổng boss nhấp nháy khi sẵn sàng
+            if (_gateRing != null)
+            {
+                bool ready = BossReady;
+                float pulse = ready ? 5f + Mathf.Sin(time * 4f) * 0.5f : 5f;
+                _gateRing.localScale = new Vector3(pulse, 0.03f, pulse);
+                _gateRing.GetComponent<Renderer>().sharedMaterial = RpgArt.Mat(ready ? new Color(1f, 0.25f, 0.2f) : new Color(0.45f, 0.2f, 0.2f));
+            }
+
+            UpdateCamera(dt);
+
+            _autosave += Time.unscaledDeltaTime;
+            if (_autosave > 10f) { _autosave = 0f; WriteSave(); }
+        }
+
+        private Vector3 AutoMoveDir(HeroStats st)
+        {
+            Vector3 hp = _hero.root.position;
+            Vector3 goal;
+            if (_boss != null) goal = _boss.root.position;
+            else if (BossReady && _sim.Save.autoBoss) goal = GatePos;
+            else
+            {
+                var chest = _chests.Where(c => !c.opened).OrderBy(c => Vector3.Distance(c.root.position, hp)).FirstOrDefault();
+                var near = NearestEnemy(hp, 999f);
+                if (chest != null && (near == null || Vector3.Distance(chest.root.position, hp) < Vector3.Distance(near.root.position, hp) * 0.7f)) goal = chest.root.position;
+                else if (near != null) goal = near.root.position;
+                else return Vector3.zero;
+            }
+            // né vùng đỏ
+            foreach (var t in _telegraphs)
+            {
+                var d = hp - t.center; d.y = 0;
+                if (d.magnitude < t.radius + 0.8f) return (d.sqrMagnitude < 0.01f ? Vector3.right : d.normalized);
+            }
+            var dir = goal - hp; dir.y = 0;
+            float stop = _hero.target != null ? 0f : 1.2f;
+            if (_hero.target != null && (_boss == null || Vector3.Distance(_boss.root.position, hp) < 3f)) return Vector3.zero;
+            return dir.magnitude > stop ? dir.normalized : Vector3.zero;
+        }
+
+        private RpgEnemy NearestEnemy(Vector3 p, float maxDist)
+        {
+            RpgEnemy best = null;
+            float bd = maxDist;
+            foreach (var e in _enemies)
+            {
+                if (!e.Alive) continue;
+                float d = Vector3.Distance(p, e.root.position) - (e.isBoss ? 1.5f : 0.3f) * e.scale;
+                if (d < bd) { bd = d; best = e; }
+            }
+            return best;
+        }
+
+        private void UpdateEnemy(RpgEnemy e, float dt)
+        {
+            Vector3 pos = e.root.position;
+            Vector3 heroPos = _hero.root.position;
+            float dist = Vector3.Distance(pos, heroPos);
+
+            // Anti-cheese regen (07_enemies_bestiary ai_states: 5%/s sau 5s không nhận sát thương)
+            e.noDamageTimer += dt;
+            var anti = database.enemiesBestiary.ai_states.Find(s => s.state_key == "AI_STATE_ANTI_CHEESE");
+            if (anti != null && e.noDamageTimer > anti.trigger_no_damage_sec && e.hp < e.maxHp)
+                e.hp = Math.Min(e.maxHp, e.hp + e.maxHp * anti.regen_pct_per_sec * dt);
+
+            if (e.isResource) return; // cây/node đứng yên, không đánh
+
+            switch (e.state)
+            {
+                case AiState.Idle:
+                    e.wanderTimer -= dt;
+                    if (e.wanderTimer <= 0f)
+                    {
+                        e.wanderTimer = UnityEngine.Random.Range(2f, 4f);
+                        e.wanderTarget = e.home + new Vector3(UnityEngine.Random.Range(-3f, 3f), 0, UnityEngine.Random.Range(-3f, 3f));
+                    }
+                    MoveEnemy(e, e.wanderTarget, e.moveSpeed * 0.4f, dt, 0.3f);
+                    if (!_hero.Dead && dist < aggroRange) e.state = AiState.Aggro;
+                    break;
+
+                case AiState.Aggro:
+                    if (_hero.Dead) { e.state = AiState.Return; break; }
+                    if (!e.isBoss && Vector3.Distance(pos, e.home) > leashRange) { e.state = AiState.Return; break; }
+                    float keep = e.isRanged ? e.attackRange - 1f : e.attackRange - 0.3f;
+                    if (dist > keep) MoveEnemy(e, heroPos, e.moveSpeed, dt, keep);
+                    else Face(e, heroPos, dt);
+                    e.attackTimer -= dt;
+                    if (e.attackTimer <= 0f && dist <= e.attackRange)
+                    {
+                        e.attackTimer = e.attackInterval;
+                        e.attackCount++;
+                        EnemyAttack(e);
+                    }
+                    break;
+
+                case AiState.Return:
+                    MoveEnemy(e, e.home, e.moveSpeed * 1.2f, dt, 0.5f);
+                    if (Vector3.Distance(e.root.position, e.home) < 1f) e.state = AiState.Idle;
+                    break;
+            }
+        }
+
+        private void EnemyAttack(RpgEnemy e)
+        {
+            e.lunge = 1f;
+            var tele = database.enemiesBestiary.ai_states.Find(s => s.state_key == "AI_STATE_TELEGRAPH");
+            float teleMult = database.defenseMath.constants.boss_telegraph_mult > 0 ? database.defenseMath.constants.boss_telegraph_mult : 1.8f;
+            float teleDur = tele != null && tele.duration_sec.Count > 0 ? tele.duration_sec[0] : 1.2f;
+
+            if (e.hasAoe && e.attackCount % (e.isBoss ? 2 : 3) == 0)
+            {
+                // vùng đỏ cảnh báo tại vị trí hero
+                SpawnTelegraph(e, _hero.root.position, e.aoeRadius * (e.isBoss ? 1f : 0.8f), teleDur, e.atk * teleMult);
+                return;
+            }
+            if (e.isRanged)
+            {
+                var start = e.root.position + Vector3.up * 1.6f * e.scale;
+                var dir = (_hero.root.position + Vector3.up - start).normalized;
+                var orb = RpgArt.Prim(PrimitiveType.Sphere, _world, start, Vector3.one * 0.45f, new Color(0.6f, 0.9f, 1f), "Projectile").transform;
+                orb.position = start;
+                _projectiles.Add(new RpgProjectile { t = orb, dir = dir, damage = e.atk });
+                return;
+            }
+            DamageHero(e.atk);
+        }
+
+        private void MoveEnemy(RpgEnemy e, Vector3 target, float speed, float dt, float stopDist)
+        {
+            var d = target - e.root.position; d.y = 0;
+            if (d.magnitude <= stopDist) return;
+            var p = e.root.position + d.normalized * speed * dt;
+            // tách nhau ra cho đỡ chồng
+            foreach (var o in _enemies)
+            {
+                if (o == e || !o.Alive) continue;
+                var sep = p - o.root.position; sep.y = 0;
+                float min = 0.9f * (e.scale + o.scale) * (e.isBoss || o.isBoss ? 1.6f : 1f);
+                if (sep.magnitude < min && sep.magnitude > 0.001f) p += sep.normalized * (min - sep.magnitude) * 0.5f;
+            }
+            if (p.magnitude > IslandRadius - 1f) p = p.normalized * (IslandRadius - 1f);
+            e.root.position = p;
+            Face(e, target, dt);
+        }
+
+        private static void Face(RpgEnemy e, Vector3 target, float dt)
+        {
+            var d = target - e.root.position; d.y = 0;
+            if (d.sqrMagnitude > 0.001f) e.root.rotation = Quaternion.Slerp(e.root.rotation, Quaternion.LookRotation(d), dt * 8f);
+        }
+
+        // ===================================================== DAMAGE
+        private void HitEnemy(RpgEnemy e, double dmg, bool crit)
+        {
+            if (!e.Alive) return;
+            e.hp -= dmg;
+            e.hitFlash = 0.15f;
+            e.noDamageTimer = 0f;
+            if (e.state == AiState.Idle) e.state = AiState.Aggro;
+            Float(e.root.position + Vector3.up * (e.height + 0.3f), (crit ? "CRIT " : "") + PlaytestSimulation.Fmt(dmg),
+                crit ? new Color(1f, 0.85f, 0.2f) : Color.white, crit ? 1.35f : 1f);
+            if (e.hp > 0) return;
+
+            e.state = AiState.Dead;
+            if (e.isBoss) { EndBoss(true); return; }
+            double souls = _sim.GrantMobKill(e.soulMult, out bool key);
+            Float(e.root.position + Vector3.up * e.height, $"+{PlaytestSimulation.Fmt(souls)} Souls", new Color(0.8f, 0.6f, 1f), 1f);
+            for (int i = 0; i < 3; i++) SpawnPickup(e.root.position + Vector3.up, false);
+            if (key) { SpawnPickup(e.root.position + Vector3.up, true); Float(e.root.position + Vector3.up * (e.height + 0.8f), "+1 Key", new Color(1f, 0.85f, 0.3f), 1f); }
+            if (e.spawnerIndex >= 0) _spawnerCd[e.spawnerIndex] = Mathf.Max(_spawnerCd[e.spawnerIndex], 1.5f);
+        }
+
+        private void DamageHero(double raw)
+        {
+            if (_hero.Dead) return;
+            double dmg = _sim.ComputeDamageTaken(raw, out bool blocked);
+            _sim.HeroHp -= dmg;
+            _hero.hurtFlash = 0.15f;
+            Float(_hero.root.position + Vector3.up * 2.6f, (blocked ? "BLOCK -" : "-") + PlaytestSimulation.Fmt(dmg),
+                blocked ? new Color(0.5f, 0.8f, 1f) : new Color(1f, 0.35f, 0.35f), 1f);
+            if (_sim.HeroHp <= 0)
+            {
+                _sim.HeroHp = 0;
+                _hero.respawnTimer = tuning.respawnDelaySec;
+                Banner("Hero gục ngã! Hồi sinh...", 2f);
+                foreach (var e in _enemies) if (e.Alive && !e.isBoss) e.state = AiState.Return;
+            }
+        }
+
+        private void SpawnTelegraph(RpgEnemy owner, Vector3 center, float radius, float duration, double damage)
+        {
+            var disc = RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(center.x, 0.06f, center.z), new Vector3(radius * 2f, 0.02f, radius * 2f), new Color(0.45f, 0.05f, 0.05f), "Telegraph").transform;
+            var fill = RpgArt.Prim(PrimitiveType.Cylinder, disc, new Vector3(0, 0.6f, 0), new Vector3(0.01f, 1f, 0.01f), new Color(1f, 0.15f, 0.1f), "Fill").transform;
+            owner.state = AiState.Aggro;
+            _telegraphs.Add(new RpgTelegraph { disc = disc, fill = fill, center = new Vector3(center.x, 0, center.z), radius = radius, duration = duration, damage = damage, owner = owner });
+        }
+
+        private void UpdateTelegraphs(float dt)
+        {
+            for (int i = _telegraphs.Count - 1; i >= 0; i--)
+            {
+                var t = _telegraphs[i];
+                t.t += dt;
+                float k = Mathf.Clamp01(t.t / t.duration);
+                t.fill.localScale = new Vector3(k, 1f, k);
+                if (t.t < t.duration) continue;
+                if (t.owner != null && t.owner.Alive)
+                {
+                    t.owner.lunge = 1.5f;
+                    var hp = _hero.root.position; hp.y = 0;
+                    if (Vector3.Distance(hp, t.center) <= t.radius) DamageHero(t.damage);
+                    else Float(_hero.root.position + Vector3.up * 2.6f, "NÉ!", new Color(0.6f, 1f, 0.6f), 1.2f);
+                }
+                Destroy(t.disc.gameObject);
+                _telegraphs.RemoveAt(i);
+            }
+        }
+
+        private void UpdateProjectiles(float dt)
+        {
+            for (int i = _projectiles.Count - 1; i >= 0; i--)
+            {
+                var p = _projectiles[i];
+                p.t.position += p.dir * p.speed * dt;
+                p.life -= dt;
+                if (!_hero.Dead && Vector3.Distance(p.t.position, _hero.root.position + Vector3.up) < 0.9f)
+                {
+                    DamageHero(p.damage);
+                    p.life = 0f;
+                }
+                if (p.life <= 0f) { Destroy(p.t.gameObject); _projectiles.RemoveAt(i); }
+            }
+        }
+
+        private void SpawnPickup(Vector3 pos, bool key)
+        {
+            var t = key
+                ? RpgArt.Prim(PrimitiveType.Cube, _world, pos, Vector3.one * 0.35f, new Color(1f, 0.82f, 0.25f), "KeyPickup").transform
+                : RpgArt.Prim(PrimitiveType.Sphere, _world, pos, Vector3.one * 0.3f, new Color(0.7f, 0.45f, 1f), "SoulPickup").transform;
+            t.position = pos;
+            _pickups.Add(new RpgPickup { t = t, velocity = new Vector3(UnityEngine.Random.Range(-3f, 3f), UnityEngine.Random.Range(4f, 7f), UnityEngine.Random.Range(-3f, 3f)) });
+        }
+
+        private void UpdatePickups(float dt)
+        {
+            var target = _hero.root.position + Vector3.up * 1.2f;
+            for (int i = _pickups.Count - 1; i >= 0; i--)
+            {
+                var p = _pickups[i];
+                p.age += dt;
+                if (p.age < 0.45f)
+                {
+                    p.velocity += Vector3.down * 18f * dt;
+                    p.t.position += p.velocity * dt;
+                    if (p.t.position.y < 0.2f) { p.t.position = new Vector3(p.t.position.x, 0.2f, p.t.position.z); p.velocity.y = Mathf.Abs(p.velocity.y) * 0.4f; }
+                }
+                else
+                {
+                    p.t.position = Vector3.MoveTowards(p.t.position, target, (8f + p.age * 20f) * dt);
+                }
+                p.t.Rotate(0, 360f * dt, 0);
+                if (Vector3.Distance(p.t.position, target) < 0.4f || p.age > 3f) { Destroy(p.t.gameObject); _pickups.RemoveAt(i); }
+            }
+        }
+
+        private void UpdateChestsAnim(float dt)
+        {
+            foreach (var c in _chests)
+            {
+                if (!c.opened || c.openT >= 1f) continue;
+                c.openT = Mathf.Min(1f, c.openT + dt * 3f);
+                c.lid.localRotation = Quaternion.Euler(-110f * c.openT, 0, 0);
+            }
+        }
+
+        // ===================================================== CAMERA & INPUT
+        private void UpdateCamera(float dt)
+        {
+            float scroll = 0f;
+            try { scroll = Input.mouseScrollDelta.y; } catch { }
+            _zoom = Mathf.Clamp(_zoom - scroll * 0.08f, 0.55f, 1.6f);
+            float heroScale = _hero.root.localScale.x;
+            Vector3 focus = _hero.root.position + Vector3.up * heroScale;
+            if (_boss != null) focus = Vector3.Lerp(focus, _boss.root.position, 0.3f);
+            Vector3 want = focus + cameraOffset * _zoom * Mathf.Lerp(1f, heroScale, 0.5f) * (_boss != null ? 1.15f : 1f);
+            _cam.transform.position = Vector3.Lerp(_cam.transform.position, want, 1f - Mathf.Exp(-dt * 6f));
+            _cam.transform.rotation = Quaternion.Slerp(_cam.transform.rotation, Quaternion.LookRotation(focus - _cam.transform.position), 1f - Mathf.Exp(-dt * 8f));
+        }
+
+        private Vector2 ReadMoveInput()
+        {
+            Vector2 v = Vector2.zero;
+            try
+            {
+                v = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+            }
+            catch { /* Active Input Handling = Input System only */ }
+            if (_joyActive) v = _joyVector;
+            return Vector2.ClampMagnitude(v, 1f);
+        }
+
+        // ===================================================== FX
+        private void Float(Vector3 world, string text, Color color, float size)
+        {
+            if (_floats.Count > 30) _floats.RemoveAt(0);
+            _floats.Add(new RpgFloatText { world = world + new Vector3(UnityEngine.Random.Range(-0.4f, 0.4f), 0, 0), text = text, color = color, size = size });
+        }
+    }
+}

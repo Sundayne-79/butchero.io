@@ -17,18 +17,11 @@ namespace ButcherHero.Playtest
             if (PlayerPrefs.GetInt(AutoStartPrefKey, 1) == 0) return;
 #endif
             if (Object.FindAnyObjectByType<IdlePlaytestGame>() != null) return;
+            if (Object.FindAnyObjectByType<Rpg.RpgGame>() != null) return;
 
-            if (Camera.main == null)
-            {
-                var camGo = new GameObject("Main Camera (Playtest)");
-                camGo.tag = "MainCamera";
-                var cam = camGo.AddComponent<Camera>();
-                cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(0.11f, 0.12f, 0.15f);
-            }
-
-            var go = new GameObject("ButcherHero Playtest");
-            go.AddComponent<IdlePlaytestGame>();
+            // Bản 3D RPG tự tạo camera + đèn nếu scene trống.
+            var go = new GameObject("ButcherHero RPG");
+            go.AddComponent<Rpg.RpgGame>();
             Debug.Log("[ButcherHero] Playtest auto-started. Tắt: menu Butcher Hero → Playtest → Toggle Auto Start.");
         }
     }

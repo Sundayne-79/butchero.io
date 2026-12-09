@@ -1,6 +1,7 @@
 // Butcher Hero: Idle RPG - Menu Editor cho Playtest
 #if UNITY_EDITOR
 using ButcherHero.Playtest;
+using ButcherHero.Playtest.Rpg;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,7 +10,8 @@ namespace ButcherHero.PlaytestEditor
 {
     public static class PlaytestEditorMenu
     {
-        private const string ScenePath = "Assets/ButcherHeroPlaytest/Scenes/Playtest.unity";
+        private const string ScenePath = "Assets/ButcherHeroPlaytest/Scenes/ButcherHero3D.unity";
+        private const string DebugScenePath = "Assets/ButcherHeroPlaytest/Scenes/BalanceDebug.unity";
 
         [MenuItem("Butcher Hero/Playtest/Play Now", false, 20)]
         public static void PlayNow()
@@ -21,7 +23,18 @@ namespace ButcherHero.PlaytestEditor
         }
 
         [MenuItem("Butcher Hero/Playtest/Create Playtest Scene", false, 21)]
-        public static void CreatePlaytestScene()
+        public static void CreatePlaytestScene() => CreateScene(ScenePath, false);
+
+        [MenuItem("Butcher Hero/Playtest/Balance Debug (bảng số liệu)", false, 23)]
+        public static void PlayBalanceDebug()
+        {
+            if (!System.IO.File.Exists(DebugScenePath)) CreateScene(DebugScenePath, true);
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EditorSceneManager.OpenScene(DebugScenePath);
+            EditorApplication.isPlaying = true;
+        }
+
+        private static void CreateScene(string path, bool debugUi)
         {
             if (!AssetDatabase.IsValidFolder("Assets/ButcherHeroPlaytest/Scenes"))
                 AssetDatabase.CreateFolder("Assets/ButcherHeroPlaytest", "Scenes");
@@ -32,8 +45,16 @@ namespace ButcherHero.PlaytestEditor
             var cam = camGo.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = new Color(0.11f, 0.12f, 0.15f);
-            new GameObject("ButcherHero Playtest").AddComponent<IdlePlaytestGame>();
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            if (debugUi) new GameObject("ButcherHero Balance Debug").AddComponent<IdlePlaytestGame>();
+            else
+            {
+                var sun = new GameObject("Sun").AddComponent<Light>();
+                sun.type = LightType.Directional;
+                sun.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+                new GameObject("ButcherHero RPG").AddComponent<RpgGame>();
+            }
+            EditorSceneManager.SaveScene(scene, path);
+            if (debugUi) return;
 
             var scenes = new System.Collections.Generic.List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
             if (!scenes.Exists(s => s.path == ScenePath))

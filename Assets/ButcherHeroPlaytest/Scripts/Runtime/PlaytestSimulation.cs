@@ -70,6 +70,7 @@ namespace ButcherHero.Playtest
         public long lastSaveUtcTicks;
         public bool autoBoss = true;
         public bool autoAdvance = true;
+        public List<string> openedHiddenChests = new List<string>();
     }
 
     public class EnemyState
@@ -387,10 +388,8 @@ namespace ButcherHero.Playtest
         {
             if (!CanChallengeBoss) return;
             var isl = Island;
-            double bossHp = isl.gate_boss_hp;
-            if (isl.island_id == 1 && Db.remoteConfigDefaults != null && Db.remoteConfigDefaults.island1_boss_hp_override > 0)
-                bossHp = Db.remoteConfigDefaults.island1_boss_hp_override;
-            float interval = Db.defenseMath.constants.boss_atk_interval_sec > 0 ? Db.defenseMath.constants.boss_atk_interval_sec : 1.8f;
+            double bossHp = BossHp(isl);
+            float interval = BossAttackInterval;
             Enemy = new EnemyState
             {
                 kind = EnemyKind.GateBoss,
@@ -400,7 +399,7 @@ namespace ButcherHero.Playtest
                 atk = isl.gate_boss_atk,
                 attackInterval = interval,
                 attackTimer = interval,
-                timeLimit = Mathf.Max(10f, Db.masterConfig.global_balance.gate_boss_ttk_benchmark_sec * Tuning.bossTimeLimitMult)
+                timeLimit = BossTimeLimit
             };
             HeroHp = Stats.maxHp;
             AddLog($"Thách đấu {Enemy.name} (HP {Fmt(bossHp)}, ATK {Fmt(isl.gate_boss_atk)}, {Enemy.timeLimit:0}s)");
@@ -418,6 +417,79 @@ namespace ButcherHero.Playtest
             SpawnMob();
             AddLog($"[TRAVEL] Tới đảo {Island.island_id}: {Island.name} ({Island.biome})");
         }
+
+        // ===================================================== SHARED COMBAT API (dùng cho cả bản 3D RPG)
+        public float BossAttackInterval => Db.defenseMath.constants.boss_atk_interval_sec > 0 ? Db.defenseMath.constants.boss_atk_interval_sec : 1.8f;
+        public float BossTimeLimit => Mathf.Max(10f, Db.masterConfig.global_balance.gate_boss_ttk_benchmark_sec * Tuning.bossTimeLimitMult);
+
+        public double BossHp(IslandEntry isl)
+        {
+            if (isl.island_id == 1 && Db.remoteConfigDefaults != null && Db.remoteConfigDefaults.island1_boss_hp_override > 0)
+                return Db.remoteConfigDefaults.island1_boss_hp_override;
+            return isl.gate_boss_hp;
+        }
+
+        /// <summary>Một đòn của hero: ATK x khắc chế, crit / supercrit.</summary>
+        public double RollHeroHit(out bool crit)
+        {
+            var st = Stats;
+            double dmg = st.atk * st.counterMult;
+            crit = _rng.NextDouble() < st.critChance;
+            if (crit)
+            {
+                dmg *= st.critMult;
+                if (_rng.NextDouble() < st.superCritChance) dmg *= st.superCritMult / st.critMult;
+            }
+            return dmg;
+        }
+
+        /// <summary>Sát thương hero nhận: Armor DR (13_defense_combat_math), block, sàn sát thương tối thiểu.</summary>
+        public double ComputeDamageTaken(double raw, out bool blocked)
+        {
+            var st = Stats;
+            float dr = Db.defenseMath.ComputeArmorDR((float)st.armor, Save.currentIsland);
+            double dmg = raw * (1 - dr);
+            blocked = _rng.NextDouble() < st.blockChance;
+            if (blocked) dmg *= 1 - Mathf.Min(Tuning.blockReduction, Db.defenseMath.constants.block_amount_pct_cap);
+            var c = Db.defenseMath.constants;
+            double floor = Math.Max(c.min_damage_floor_abs, raw * c.min_damage_floor_pct);
+            return Math.Max(dmg, floor);
+        }
+
+        /// <summary>Thưởng hạ 1 quái. soulMult theo loại quái. Trả về souls nhận.</summary>
+        public double GrantMobKill(float soulMult, out bool keyDropped)
+        {
+            var isl = Island;
+            Save.killsOnIsland++;
+            Save.totalKills++;
+            double souls = Math.Max(1, Math.Round(SoulsPerKill(isl.island_id) * soulMult));
+            Save.souls += souls;
+            keyDropped = _rng.NextDouble() < Tuning.keyDropChance;
+            if (keyDropped) Save.chestKeys++;
+            if (Save.killsOnIsland == Tuning.killsToUnlockBoss && isl.island_id >= Save.unlockedIsland)
+                AddLog($"[BOSS] Gate Boss đảo {isl.island_id} đã sẵn sàng!");
+            return souls;
+        }
+
+        /// <summary>Thưởng hạ Gate Boss, mở đảo kế. Trả về true nếu vừa mở đảo mới.</summary>
+        public bool GrantBossKill(string bossName, float elapsed)
+        {
+            var isl = Island;
+            double souls = SoulsPerKill(isl.island_id) * Tuning.bossSoulsMult;
+            Save.souls += souls;
+            Save.chestKeys += Tuning.bossKeyReward;
+            AddLog($"[WIN] Hạ {bossName} sau {elapsed:0.0}s! +{Fmt(souls)} Souls, +{Tuning.bossKeyReward} Keys");
+            if (isl.island_id >= Save.unlockedIsland && Save.unlockedIsland < MaxIsland)
+            {
+                Save.unlockedIsland = isl.island_id + 1;
+                AddLog($"[UNLOCK] Mở khóa đảo {Save.unlockedIsland}: {Db.islands.GetIsland(Save.unlockedIsland)?.name}");
+                return true;
+            }
+            if (isl.island_id >= MaxIsland) AddLog("[END] Đã hạ boss đảo cuối! (Endgame)");
+            return false;
+        }
+
+        public double NextRandom() => _rng.NextDouble();
 
         // ===================================================== TICK
         public void Tick(float dt)
@@ -466,13 +538,7 @@ namespace ButcherHero.Playtest
             if (HeroAttackTimer <= 0f)
             {
                 HeroAttackTimer += st.weaponCd;
-                double dmg = st.atk * st.counterMult;
-                bool crit = _rng.NextDouble() < st.critChance;
-                if (crit)
-                {
-                    dmg *= st.critMult;
-                    if (_rng.NextDouble() < st.superCritChance) dmg *= st.superCritMult / st.critMult;
-                }
+                double dmg = RollHeroHit(out bool crit);
                 Enemy.hp -= dmg;
                 OnHeroHit?.Invoke(dmg, crit);
                 if (Enemy.hp <= 0) { OnEnemyKilled(); return; }
@@ -483,14 +549,7 @@ namespace ButcherHero.Playtest
             if (Enemy.attackTimer <= 0f)
             {
                 Enemy.attackTimer += Enemy.attackInterval;
-                double raw = Enemy.atk;
-                float dr = Db.defenseMath.ComputeArmorDR((float)st.armor, Save.currentIsland);
-                double dmg = raw * (1 - dr);
-                bool blocked = _rng.NextDouble() < st.blockChance;
-                if (blocked) dmg *= 1 - Mathf.Min(Tuning.blockReduction, Db.defenseMath.constants.block_amount_pct_cap);
-                var c = Db.defenseMath.constants;
-                double floor = Math.Max(c.min_damage_floor_abs, raw * c.min_damage_floor_pct);
-                dmg = Math.Max(dmg, floor);
+                double dmg = ComputeDamageTaken(Enemy.atk, out bool blocked);
                 HeroHp -= dmg;
                 OnHeroDamaged?.Invoke(dmg, blocked);
                 if (HeroHp <= 0) { OnHeroDied(); return; }
@@ -514,34 +573,16 @@ namespace ButcherHero.Playtest
             var isl = Island;
             if (Enemy.kind == EnemyKind.GateBoss)
             {
-                double souls = SoulsPerKill(isl.island_id) * Tuning.bossSoulsMult;
-                Save.souls += souls;
-                Save.chestKeys += Tuning.bossKeyReward;
-                AddLog($"[WIN] Hạ {Enemy.name} sau {Enemy.elapsed:0.0}s! +{Fmt(souls)} Souls, +{Tuning.bossKeyReward} Keys");
+                string bossName = Enemy.name;
+                float elapsed = Enemy.elapsed;
                 Enemy = null;
                 SpawnTimer = Tuning.mobSpawnDelaySec;
-                if (isl.island_id >= Save.unlockedIsland && Save.unlockedIsland < MaxIsland)
-                {
-                    Save.unlockedIsland = isl.island_id + 1;
-                    AddLog($"[UNLOCK] Mở khóa đảo {Save.unlockedIsland}: {Db.islands.GetIsland(Save.unlockedIsland)?.name}");
-                    if (Save.autoAdvance) TravelTo(Save.unlockedIsland);
-                }
-                else if (isl.island_id >= MaxIsland)
-                {
-                    AddLog("[END] Đã hạ boss đảo cuối! (Endgame)");
-                }
+                bool unlocked = GrantBossKill(bossName, elapsed);
+                if (unlocked && Save.autoAdvance) TravelTo(Save.unlockedIsland);
                 return;
             }
 
-            Save.killsOnIsland++;
-            Save.totalKills++;
-            Save.souls += SoulsPerKill(isl.island_id);
-            if (_rng.NextDouble() < Tuning.keyDropChance)
-            {
-                Save.chestKeys++;
-            }
-            if (Save.killsOnIsland == Tuning.killsToUnlockBoss && isl.island_id >= Save.unlockedIsland)
-                AddLog($"[BOSS] Gate Boss đảo {isl.island_id} đã sẵn sàng!");
+            GrantMobKill(1f, out _);
             Enemy = null;
             SpawnTimer = Tuning.mobSpawnDelaySec;
         }

@@ -7,20 +7,20 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 2. Unity Hub → **Add → Add project from disk** → chọn thư mục repo này.
 3. Lần mở đầu Unity tự tạo `Library/`, `ProjectSettings/` mặc định và tải package `com.unity.nuget.newtonsoft-json` (đã khai báo trong `Packages/manifest.json`).
 
-## Chơi thử (Playtest)
-- Cách nhanh nhất: menu **Butcher Hero → Playtest → Play Now** (tự tạo `Assets/ButcherHeroPlaytest/Scenes/Playtest.unity`, thêm vào Build Settings, rồi Play).
-- Hoặc bấm **Play** ở bất kỳ scene trống nào: `PlaytestBootstrap` tự spawn game. Tắt bằng **Butcher Hero → Playtest → Toggle Auto Start**.
+## Chơi thử
+- Menu **Butcher Hero → Playtest → Play Now**: tạo `Assets/ButcherHeroPlaytest/Scenes/ButcherHero3D.unity` rồi Play.
+- Hoặc bấm **Play** ở scene trống: `PlaytestBootstrap` tự spawn game 3D. Tắt bằng **Butcher Hero → Playtest → Toggle Auto Start**.
+- Bảng số liệu cũ (debug cân bằng): **Butcher Hero → Playtest → Balance Debug**.
 
-Vòng chơi:
-- Hero tự đánh quái của đảo hiện tại (HP/ATK lấy từ `02_islands_1_17.json`, giáp/DR từ `13_defense_combat_math.json`).
-- Hạ 10 quái → gọi **Gate Boss** (HP/ATK, giới hạn thời gian = TTK chuẩn × 3). Thắng → mở đảo kế tiếp (17 đảo).
-- **Souls** dùng nâng ATK / Max HP / Armor. **Chest Keys** mở rương theo bảng rơi `10_shop_gacha_drops.json` (25 cấp rương, hard pity Epic/Legendary/Divine/Mythic), item lấy từ `03_equipment_65_items.json`; trùng item = sharpen +10%.
-- Khắc chế: vũ khí Cut/Pierce/Smash vs `weakness_type`/`resistance_type` của đảo theo `counter_matrix`.
-- Thu nhập offline theo `15_offline_push_config.json`. Save bằng PlayerPrefs (tự lưu mỗi 10s).
-- Tab **Data** hiển thị kết quả Validator và bảng số liệu đảo / benchmark hero.
-- Nút tốc độ x1/x2/x5/x10 và nút cheat để test nhanh.
+### Bản 3D góc nhìn từ trên (`Scripts/Runtime/Rpg/`)
+- Điều khiển: WASD/phím mũi tên, hoặc kéo joystick ở nửa dưới bên trái màn hình (chuột/cảm ứng). Lăn chuột để zoom. AUTO bật sẵn: đứng yên 1.2s thì hero tự đi đánh quái, nhặt rương ẩn và tới cổng boss.
+- Đảo: 17 biome dựng bằng khối hình (placeholder), màu và vật trang trí riêng mỗi đảo. Rương ẩn đúng số `hidden_chests`, mở được +3 Keys (lưu theo save).
+- Quái: lấy từ `representative_enemies` của đảo (HP/ATK thật, cooldown spawner), hình và hành vi theo archetype: Resource đứng yên, Swarm nhanh, Tank chậm, Ranged bắn đạn, Elite có đòn vùng đỏ. AI tuần tra, đuổi theo, về chỗ cũ khi bị kéo xa, hồi máu anti-cheese 5%/s sau 5s.
+- Gate Boss: hạ 10 quái, tới **Cổng đỏ** (hoặc bấm ĐÁNH BOSS). Boss cứ 2 đòn tung 1 đòn **vùng đỏ cảnh báo** (x`boss_telegraph_mult`) có thể né. Giới hạn thời gian theo TTK x3. Thắng thì mở đảo mới, hero to dần theo `visual_scale`.
+- HUD: minimap, thanh máu, boss bar, thanh ô vũ khí khóa theo `slots.weapon.unlock_map`, bảng Nâng cấp / Rương (gacha 25 cấp + pity) / Túi đồ / Bản đồ (đi đảo) / Cài đặt (tốc độ x1-x3, cheat, reset, validator).
+- Thay art thật: sửa các hàm `Build*` trong `RpgArt.cs`.
 
-Hệ số riêng của playtest (giá nâng cấp, souls/kill, tỉ lệ rơi key...) nằm ở component `IdlePlaytestGame` → **Tuning** trong Inspector (scene Playtest).
+Hệ số playtest (giá nâng cấp, souls/kill, tỉ lệ rơi key, tốc độ hồi quái...) nằm ở component `RpgGame` → **Tuning / RPG Tuning** trong Inspector.
 
 ## Config pipeline
 | Thư mục | Nội dung |
