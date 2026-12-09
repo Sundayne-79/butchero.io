@@ -368,7 +368,7 @@ namespace ButcherHero.Playtest.Rpg
         public static Transform BuildHeroModel(Transform root, out Transform weaponPivot, out Renderer blade, out RpgAnim anim)
         {
             weaponPivot = null; blade = null; anim = null;
-            var visual = RpgModels.Spawn("butcher", root, 2.2f, RpgModels.Toon(Color.white, 0.022f));
+            var visual = RpgModels.Spawn("butcher", root, 2.0f, RpgModels.Toon(Color.white, 0.022f));
             if (visual == null) return null;
             var w = RpgModels.Find(visual, "Weapon_R");
             if (w != null) { weaponPivot = w; blade = w.GetComponent<Renderer>(); }
@@ -386,13 +386,14 @@ namespace ButcherHero.Playtest.Rpg
         {
             string a = archetype ?? "";
             bool alt = islandId % 2 == 0;
-            if (boss || a.StartsWith("Gate")) { height = 4.2f; return alt ? "sf_troll_horn" : "sf_bone_golem"; }
-            if (a.StartsWith("Resource")) { height = 1.5f; return "p_chest_gold"; }
-            if (a.StartsWith("Swarm")) { height = 1.7f; return "sk_runner"; }
-            if (a.StartsWith("Tank")) { height = 2.4f; return alt ? "sf_orc_shield" : "sk_tank"; }
-            if (a.StartsWith("Ranged")) { height = 2.2f; return "sk_spitter"; }
-            if (a.StartsWith("Elite")) { height = 3.0f; return alt ? "sf_bone_golem" : "sf_troll_horn"; }
-            height = 2.2f;
+            // chiều cao so với hero 2.0m: quái thường thấp hơn hero, Tank ngang vai, Elite/Boss trội hẳn
+            if (boss || a.StartsWith("Gate")) { height = 3.6f; return alt ? "sf_troll_horn" : "sf_bone_golem"; }
+            if (a.StartsWith("Resource")) { height = 1.1f; return "p_chest_gold"; }
+            if (a.StartsWith("Swarm")) { height = 1.35f; return "sk_runner"; }
+            if (a.StartsWith("Tank")) { height = 2.1f; return alt ? "sf_orc_shield" : "sk_tank"; }
+            if (a.StartsWith("Ranged")) { height = 1.75f; return "sk_spitter"; }
+            if (a.StartsWith("Elite")) { height = 2.6f; return alt ? "sf_bone_golem" : "sf_troll_horn"; }
+            height = 1.8f;
             return alt ? "sf_goblin_axe" : "sk_fighter";
         }
 

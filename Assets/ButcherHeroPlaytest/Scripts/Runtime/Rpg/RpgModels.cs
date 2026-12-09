@@ -38,6 +38,11 @@ namespace ButcherHero.Playtest.Rpg
         /// <summary>Xoay thêm quanh Y nếu model nhìn sai hướng sau khi import (mặc định nhìn +Z).</summary>
         public static float ModelYaw = 0f;
 
+        /// <summary>Model nhân vật (hero butcher, quái sk_/sf_) sau khi convert nhìn về -Z: xoay 180° để mặt hướng theo chiều di chuyển (+Z).</summary>
+        public static float CharacterYaw = 180f;
+
+        public static bool IsCharacter(string name) => name == "butcher" || name.StartsWith("sk_") || name.StartsWith("sf_");
+
         private static bool _init;
         private static bool _available;
         private static Shader _toon;
@@ -144,7 +149,7 @@ namespace ButcherHero.Playtest.Rpg
             var go = Object.Instantiate(prefab, visual, false);
             go.name = name;
             go.transform.localPosition = Vector3.zero;
-            go.transform.localRotation = Quaternion.Euler(0, ModelYaw, 0);
+            go.transform.localRotation = Quaternion.Euler(0, ModelYaw + (IsCharacter(name) ? CharacterYaw : 0f), 0);
             go.transform.localScale = Vector3.one * (height * UnitFix(name, go));
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
