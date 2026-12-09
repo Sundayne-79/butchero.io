@@ -51,6 +51,13 @@ namespace ButcherHero.PlaytestEditor
                 var sun = new GameObject("Sun").AddComponent<Light>();
                 sun.type = LightType.Directional;
                 sun.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+                sun.shadows = LightShadows.Soft;
+                // bật sương mù Linear trong scene để build không strip biến thể fog của shader toon/nước
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = new Color(0.027f, 0.11f, 0.14f);
+                RenderSettings.fogStartDistance = 42f;
+                RenderSettings.fogEndDistance = 105f;
                 new GameObject("ButcherHero RPG").AddComponent<RpgGame>();
             }
             EditorSceneManager.SaveScene(scene, path);

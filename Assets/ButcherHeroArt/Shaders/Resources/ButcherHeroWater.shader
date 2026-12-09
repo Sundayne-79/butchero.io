@@ -1,0 +1,89 @@
+// Butcher Hero - Nước toon (Built-in RP), học theo shader nước bản web:
+// sóng đỉnh nhẹ, màu nông -> sâu theo khoảng cách tới bờ đảo, 2 vòng bọt chạy quanh bờ, lấp lánh.
+Shader "ButcherHero/Water"
+{
+    Properties
+    {
+        _Deep ("Deep", Color) = (0.024, 0.188, 0.227, 1)
+        _Shallow ("Shallow", Color) = (0.122, 0.541, 0.549, 1)
+        _Foam ("Foam", Color) = (0.85, 0.97, 0.97, 1)
+        _IslandRadius ("Island Radius", Float) = 30
+        _ShoreWidth ("Shallow Width", Float) = 9
+        _WaveHeight ("Wave Height", Float) = 0.12
+        _Seed ("Seed", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "Queue"="Geometry+1" }
+        Pass
+        {
+            Tags { "LightMode"="ForwardBase" }
+            CGPROGRAM
+            #pragma vertex vert
+            #pragma fragment frag
+            #pragma multi_compile_fog
+            #include "UnityCG.cginc"
+            #include "Lighting.cginc"
+
+            fixed4 _Deep, _Shallow, _Foam;
+            float _IslandRadius, _ShoreWidth, _WaveHeight, _Seed;
+
+            struct appdata { float4 vertex : POSITION; };
+            struct v2f { float4 pos : SV_POSITION; float3 wp : TEXCOORD0; UNITY_FOG_COORDS(1) };
+
+            float hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+
+            float edgeR(float ang)
+            {
+                // khớp gần đúng với RpgLook.EdgeRadius (viền đảo lồi lõm)
+                return _IslandRadius + 0.6 + 1.2 + 0.9 * sin(ang * 3.0 + _Seed) + 0.5 * sin(ang * 7.0 + _Seed * 1.7);
+            }
+
+            v2f vert(appdata v)
+            {
+                v2f o;
+                float3 wp = mul(unity_ObjectToWorld, v.vertex).xyz;
+                float t = _Time.y;
+                wp.y += (sin(wp.x * 0.35 + t * 1.3) + cos(wp.z * 0.3 + t * 1.1)) * _WaveHeight;
+                o.wp = wp;
+                o.pos = mul(UNITY_MATRIX_VP, float4(wp, 1));
+                UNITY_TRANSFER_FOG(o, o.pos);
+                return o;
+            }
+
+            fixed4 frag(v2f i) : SV_Target
+            {
+                float t = _Time.y;
+                float r = length(i.wp.xz);
+                float ang = atan2(i.wp.z, i.wp.x);
+                float d = r - edgeR(ang);                       // khoảng cách ra biển tính từ bờ
+                float sh = saturate(1.0 - d / _ShoreWidth);
+                float3 col = lerp(_Deep.rgb, _Shallow.rgb, sh * sh);
+
+                // dải sáng gợn sóng (toon, 2 bậc)
+                float ripple = sin(i.wp.x * 0.8 + t * 1.6) * sin(i.wp.z * 0.7 - t * 1.3);
+                col += step(0.82, ripple) * 0.06 * (0.4 + sh);
+
+                // 2 vòng bọt: một bám bờ, một trôi ra rồi mờ dần
+                float f1 = 1.0 - smoothstep(0.25, 0.55, abs(d - 0.35 - 0.25 * sin(ang * 9.0 + t * 1.8)));
+                float ph = frac(t * 0.18);
+                float f2 = (1.0 - smoothstep(0.08, 0.3, abs(d - (1.2 + ph * 4.5)))) * (1.0 - ph);
+                float foam = saturate(max(f1, f2 * step(0.35, frac(ang * 6.0 + t * 0.1))));
+                col = lerp(col, _Foam.rgb, foam * step(-0.5, d));
+
+                // lấp lánh
+                float2 cell = floor(i.wp.xz * 1.5);
+                float tw = hash(cell + floor(t * 2.0));
+                col += step(0.995, tw) * 0.5;
+
+                // ánh mặt trời nhẹ
+                col *= 0.75 + 0.35 * _LightColor0.rgb;
+                fixed4 c = fixed4(col, 1);
+                UNITY_APPLY_FOG(i.fogCoord, c);
+                return c;
+            }
+            ENDCG
+        }
+    }
+    FallBack "Unlit/Color"
+}

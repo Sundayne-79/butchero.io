@@ -96,6 +96,9 @@ namespace ButcherHero.Playtest.Rpg
         private void OnGUI()
         {
             InitStyles();
+            // vignette tối viền màn hình (thay post-process của bản web)
+            if (RpgModels.Available && Event.current.type == EventType.Repaint)
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), RpgLook.Vignette, ScaleMode.StretchToFill, true);
             // khung ảo dọc 720x1280 (mobile) hoặc ngang 1280x720
             bool portrait = Screen.height >= Screen.width;
             _virt = portrait ? new Vector2(720, 1280) : new Vector2(1280, 720);

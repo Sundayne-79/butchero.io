@@ -33,6 +33,9 @@ namespace ButcherHero.Playtest.Rpg
         private Transform _world;
         private Camera _cam;
         private Light _sun;
+        private Light _rim;
+        private LookTheme _theme;
+        private readonly List<Light> _torchLights = new List<Light>();
         private RpgHeroView _hero;
         private readonly List<RpgEnemy> _enemies = new List<RpgEnemy>();
         private readonly List<RpgProjectile> _projectiles = new List<RpgProjectile>();
@@ -150,20 +153,32 @@ namespace ButcherHero.Playtest.Rpg
             _world = new GameObject($"Island {isl.island_id} - {isl.name}").transform;
             var rng = new System.Random(isl.island_id * 7919);
 
-            _cam.backgroundColor = _biome.sky;
-            RenderSettings.ambientLight = _biome.ambient * 0.75f;
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogColor = _biome.sky;
-            RenderSettings.fogStartDistance = 45f;
-            RenderSettings.fogEndDistance = 110f;
-            _sun.color = isl.island_id >= 15 ? new Color(1f, 0.75f, 0.75f) : isl.island_id == 16 ? new Color(0.7f, 0.8f, 1f) : Color.white;
+            bool models = RpgModels.Available;
+            _theme = RpgLook.ForIsland(isl.island_id, _biome);
+            _torchLights.Clear();
+            if (models)
+            {
+                RpgLook.ApplyLighting(_theme, _cam, _sun, ref _rim);
+                BuildIslandTerrain(isl.island_id);
+            }
+            else
+            {
+                _cam.backgroundColor = _biome.sky;
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+                RenderSettings.ambientLight = _biome.ambient * 0.75f;
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = _biome.sky;
+                RenderSettings.fogStartDistance = 45f;
+                RenderSettings.fogEndDistance = 110f;
+                _sun.color = isl.island_id >= 15 ? new Color(1f, 0.75f, 0.75f) : isl.island_id == 16 ? new Color(0.7f, 0.8f, 1f) : Color.white;
 
-            // biển + đảo
-            RpgArt.Prim(PrimitiveType.Cube, _world, new Vector3(0, -0.8f, 0), new Vector3(400f, 0.2f, 400f), _biome.water, "Sea");
-            RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(0, -0.45f, 0), new Vector3(IslandRadius * 2f + 3f, 0.4f, IslandRadius * 2f + 3f), _biome.groundEdge, "Shore");
-            RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(0, -0.25f, 0), new Vector3(IslandRadius * 2f, 0.25f, IslandRadius * 2f), _biome.ground, "Ground");
-            for (int i = 0; i < 40; i++)
+                // biển + đảo
+                RpgArt.Prim(PrimitiveType.Cube, _world, new Vector3(0, -0.8f, 0), new Vector3(400f, 0.2f, 400f), _biome.water, "Sea");
+                RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(0, -0.45f, 0), new Vector3(IslandRadius * 2f + 3f, 0.4f, IslandRadius * 2f + 3f), _biome.groundEdge, "Shore");
+                RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(0, -0.25f, 0), new Vector3(IslandRadius * 2f, 0.25f, IslandRadius * 2f), _biome.ground, "Ground");
+            }
+            for (int i = 0; i < (models ? 0 : 40); i++)
             {
                 var p = RandomOnIsland(rng, 2f, IslandRadius - 2f);
                 var patch = RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(p.x, 0.0f, p.z), new Vector3(3f + (float)rng.NextDouble() * 4f, 0.02f, 2f + (float)rng.NextDouble() * 3f),
@@ -176,8 +191,9 @@ namespace ButcherHero.Playtest.Rpg
             {
                 var p = RandomOnIsland(rng, 7f, IslandRadius - 1.5f);
                 if (Vector3.Distance(p, GatePos) < 7f) continue;
-                RpgArt.BuildDecor(_biome, _world, p, rng);
+                if (RpgArt.BuildDecorModel(_biome, _world, p, rng, _torchLights) == null) RpgArt.BuildDecor(_biome, _world, p, rng);
             }
+            if (models) RpgArt.BuildGroundCover(_biome, _theme, _world, rng, IslandRadius, 90);
 
             BuildGate(isl);
 
@@ -190,15 +206,21 @@ namespace ButcherHero.Playtest.Rpg
                 root.SetParent(_world, false);
                 root.position = p;
                 root.rotation = Quaternion.Euler(0, (float)rng.NextDouble() * 360f, 0);
-                RpgArt.Prim(PrimitiveType.Cube, root, new Vector3(0, 0.35f, 0), new Vector3(1.1f, 0.7f, 0.75f), new Color(0.55f, 0.33f, 0.15f));
-                RpgArt.Prim(PrimitiveType.Cube, root, new Vector3(0, 0.35f, 0.38f), new Vector3(0.2f, 0.25f, 0.05f), new Color(1f, 0.85f, 0.3f));
-                var lidPivot = new GameObject("LidPivot").transform;
-                lidPivot.SetParent(root, false);
-                lidPivot.localPosition = new Vector3(0, 0.7f, -0.37f);
-                RpgArt.Prim(PrimitiveType.Cube, lidPivot, new Vector3(0, 0.12f, 0.37f), new Vector3(1.15f, 0.25f, 0.8f), new Color(0.45f, 0.27f, 0.12f));
+                Transform lidPivot = null;
+                if (RpgArt.BuildChestModel(root, out var modelLid) == null || modelLid == null)
+                {
+                    RpgArt.Prim(PrimitiveType.Cube, root, new Vector3(0, 0.35f, 0), new Vector3(1.1f, 0.7f, 0.75f), new Color(0.55f, 0.33f, 0.15f));
+                    RpgArt.Prim(PrimitiveType.Cube, root, new Vector3(0, 0.35f, 0.38f), new Vector3(0.2f, 0.25f, 0.05f), new Color(1f, 0.85f, 0.3f));
+                    lidPivot = new GameObject("LidPivot").transform;
+                    lidPivot.SetParent(root, false);
+                    lidPivot.localPosition = new Vector3(0, 0.7f, -0.37f);
+                    RpgArt.Prim(PrimitiveType.Cube, lidPivot, new Vector3(0, 0.12f, 0.37f), new Vector3(1.15f, 0.25f, 0.8f), new Color(0.45f, 0.27f, 0.12f));
+                }
+                else lidPivot = modelLid;
                 bool opened = _sim.Save.openedHiddenChests.Contains(id);
-                if (opened) lidPivot.localRotation = Quaternion.Euler(-110f, 0, 0);
-                _chests.Add(new RpgHiddenChest { root = root, lid = lidPivot, id = id, opened = opened, openT = opened ? 1f : 0f });
+                var chest = new RpgHiddenChest { root = root, lid = lidPivot, lidBase = lidPivot.localRotation, id = id, opened = opened, openT = opened ? 1f : 0f };
+                if (opened) lidPivot.localRotation = Quaternion.Euler(-110f, 0, 0) * chest.lidBase;
+                _chests.Add(chest);
             }
 
             // nhóm quái của đảo (representative_enemies), bỏ Gate Guardian
@@ -230,7 +252,8 @@ namespace ButcherHero.Playtest.Rpg
             heroRoot.SetParent(_world, false);
             heroRoot.position = Vector3.zero;
             _hero = new RpgHeroView { root = heroRoot };
-            _hero.body = RpgArt.BuildHero(heroRoot, out _hero.weaponPivot, out _hero.blade);
+            _hero.body = RpgArt.BuildHeroModel(heroRoot, out _hero.weaponPivot, out _hero.blade, out _hero.anim);
+            if (_hero.body == null) _hero.body = RpgArt.BuildHero(heroRoot, out _hero.weaponPivot, out _hero.blade);
             RefreshHeroLook();
             _sim.HeroHp = _sim.Stats.maxHp;
             _cam.transform.position = heroRoot.position + cameraOffset;
@@ -243,11 +266,65 @@ namespace ButcherHero.Playtest.Rpg
             gate.SetParent(_world, false);
             gate.position = GatePos;
             Color stone = Color.Lerp(_biome.groundEdge, Color.gray, 0.5f);
-            RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(-2.6f, 2.2f, 1.5f), new Vector3(1f, 4.4f, 1f), stone);
-            RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(2.6f, 2.2f, 1.5f), new Vector3(1f, 4.4f, 1f), stone);
+            if (RpgModels.Has("p_pillar_decorated"))
+            {
+                // cổng boss: 2 cột trang trí + đuốc + cờ
+                var pm = RpgModels.Toon(Color.white, 0.03f);
+                foreach (float x in new[] { -2.6f, 2.6f })
+                {
+                    var pillar = new GameObject("Pillar").transform;
+                    pillar.SetParent(gate, false);
+                    pillar.localPosition = new Vector3(x, 0, 1.5f);
+                    RpgModels.Spawn("p_pillar_decorated", pillar, 4.4f, pm);
+                    var torch = new GameObject("Torch").transform;
+                    torch.SetParent(gate, false);
+                    torch.localPosition = new Vector3(x * 1.45f, 0, 0.6f);
+                    RpgModels.Spawn("p_torch_lit", torch, 1.8f, pm);
+                    var l = new GameObject("Flame").AddComponent<Light>();
+                    l.transform.SetParent(torch, false);
+                    l.transform.localPosition = new Vector3(0, 1.8f, 0);
+                    l.type = LightType.Point; l.color = new Color(1f, 0.45f, 0.15f); l.range = 8f; l.intensity = 2f;
+                    _torchLights.Add(l);
+                }
+                if (RpgModels.Has("p_banner_patternA_red"))
+                {
+                    var banner = new GameObject("Banner").transform;
+                    banner.SetParent(gate, false);
+                    banner.localPosition = new Vector3(0, 1.6f, 1.2f);
+                    banner.localRotation = Quaternion.Euler(0, 180f, 0);
+                    RpgModels.Spawn("p_banner_patternA_red", banner, 3f, RpgModels.Toon(Color.white, 0.02f, 0.4f));
+                }
+            }
+            else
+            {
+                RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(-2.6f, 2.2f, 1.5f), new Vector3(1f, 4.4f, 1f), stone);
+                RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(2.6f, 2.2f, 1.5f), new Vector3(1f, 4.4f, 1f), stone);
+            }
             RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(0, 4.7f, 1.5f), new Vector3(6.4f, 0.8f, 1.2f), stone);
             RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(0, 4.7f, 0.85f), new Vector3(1.2f, 0.6f, 0.1f), new Color(0.8f, 0.1f, 0.1f));
             _gateRing = RpgArt.Prim(PrimitiveType.Cylinder, gate, new Vector3(0, 0.04f, 0), new Vector3(5f, 0.03f, 5f), new Color(0.6f, 0.15f, 0.15f), "GateRing").transform;
+        }
+
+        /// <summary>Đảo low-poly + vách strata + nước toon (như sea shader + island strata của bản web).</summary>
+        private void BuildIslandTerrain(int islandId)
+        {
+            var ground = new GameObject("Island Terrain");
+            ground.transform.SetParent(_world, false);
+            ground.AddComponent<MeshFilter>().sharedMesh = RpgLook.BuildIslandMesh(IslandRadius, _theme, islandId);
+            var gr = ground.AddComponent<MeshRenderer>();
+            gr.sharedMaterial = RpgModels.Toon(Color.white, 0f);
+            gr.receiveShadows = true;
+            gr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            var waterMat = RpgLook.WaterMaterial(_theme, IslandRadius, islandId);
+            var sea = new GameObject("Sea");
+            sea.transform.SetParent(_world, false);
+            sea.transform.localPosition = new Vector3(0, -0.55f, 0);
+            sea.AddComponent<MeshFilter>().sharedMesh = RpgLook.BuildWaterMesh(220f, 160);
+            var sr = sea.AddComponent<MeshRenderer>();
+            sr.sharedMaterial = waterMat != null ? waterMat : RpgArt.Mat(_theme.deep);
+            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            sr.receiveShadows = false;
         }
 
         private static Vector3 RandomOnIsland(System.Random rng, float minR, float maxR)
@@ -263,7 +340,11 @@ namespace ButcherHero.Playtest.Rpg
             if (_hero == null) return;
             var w = database.equipment.GetWeapon(_sim.Save.weaponId);
             var rar = w != null ? database.masterConfig.rarity_multipliers.Find(r => r.rarity == w.rarity) : null;
-            _hero.blade.sharedMaterial = RpgArt.Mat(rar != null ? RpgArt.Hex(rar.color_hex, Color.gray) : new Color(0.8f, 0.8f, 0.85f));
+            Color rc = rar != null ? RpgArt.Hex(rar.color_hex, Color.gray) : new Color(0.8f, 0.8f, 0.85f);
+            if (_hero.blade != null && _hero.anim != null)
+                _hero.blade.sharedMaterial = RpgModels.Toon(Color.Lerp(Color.white, rc, 0.45f), 0.02f, 0f, true, rc * 0.22f); // cleaver giữ màu gốc, ánh theo độ hiếm
+            else if (_hero.blade != null)
+                _hero.blade.sharedMaterial = RpgArt.Mat(rc);
             _hero.root.localScale = Vector3.one * HeroVisualScale();
         }
 
@@ -305,7 +386,8 @@ namespace ButcherHero.Playtest.Rpg
             e.root.rotation = Quaternion.Euler(0, UnityEngine.Random.Range(0, 360f), 0);
             e.root.localScale = Vector3.one * e.scale;
             Color tint = boss ? Color.Lerp(_biome.enemyTint, new Color(0.7f, 0.1f, 0.15f), 0.5f) : _biome.enemyTint;
-            e.body = RpgArt.BuildEnemy(e.root, e.archetype, tint, out e.height);
+            e.body = RpgArt.BuildEnemyModel(e.root, e.archetype, _sim.Island.island_id, boss, _theme, out e.height, out e.anim);
+            if (e.body == null) e.body = RpgArt.BuildEnemy(e.root, e.archetype, tint, out e.height);
             e.height *= e.scale;
             e.attackTimer = e.attackInterval * UnityEngine.Random.Range(0.6f, 1f);
             e.wanderTarget = pos;
@@ -364,6 +446,7 @@ namespace ButcherHero.Playtest.Rpg
             if (win)
             {
                 bool unlocked = _sim.GrantBossKill(name, _bossElapsed);
+                _hero.Cheer();
                 for (int i = 0; i < 12; i++) SpawnPickup(_boss.root.position + Vector3.up * 2f, i % 4 == 0);
                 if (unlocked)
                 {
@@ -451,10 +534,11 @@ namespace ButcherHero.Playtest.Rpg
                     if (_hero.attackTimer <= 0f)
                     {
                         _hero.attackTimer = st.weaponCd;
-                        _hero.Swing();
+                        var w = database.equipment.GetWeapon(_sim.Save.weaponId);
+                        bool cleave = w != null && w.archetype == "Cut" && _enemies.Any(x => x.Alive && x != _hero.target && Vector3.Distance(x.root.position, _hero.target.root.position) < 1.8f);
+                        _hero.Swing(st.weaponCd, cleave);
                         HitEnemy(_hero.target, _sim.RollHeroHit(out bool crit), crit);
                         // Cut: chém lan quái sát bên (50%)
-                        var w = database.equipment.GetWeapon(_sim.Save.weaponId);
                         if (w != null && w.archetype == "Cut")
                             foreach (var e in _enemies.Where(x => x != _hero.target && x.Alive && Vector3.Distance(x.root.position, _hero.target.root.position) < 1.8f).ToList())
                                 HitEnemy(e, _sim.RollHeroHit(out bool c2) * 0.5f, c2);
@@ -486,7 +570,7 @@ namespace ButcherHero.Playtest.Rpg
                 if (!e.Alive)
                 {
                     e.Animate(dt, time);
-                    if (e.deathTimer > 0.45f) { Destroy(e.root.gameObject); _enemies.RemoveAt(i); }
+                    if (e.deathTimer > e.DeathDuration) { Destroy(e.root.gameObject); _enemies.RemoveAt(i); }
                     continue;
                 }
                 UpdateEnemy(e, dt);
@@ -760,7 +844,7 @@ namespace ButcherHero.Playtest.Rpg
             {
                 if (!c.opened || c.openT >= 1f) continue;
                 c.openT = Mathf.Min(1f, c.openT + dt * 3f);
-                c.lid.localRotation = Quaternion.Euler(-110f * c.openT, 0, 0);
+                c.lid.localRotation = Quaternion.Euler(-110f * c.openT, 0, 0) * c.lidBase;
             }
         }
 

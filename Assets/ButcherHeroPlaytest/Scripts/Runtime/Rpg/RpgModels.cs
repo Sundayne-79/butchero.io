@@ -1,0 +1,320 @@
+// Butcher Hero: Idle RPG - Model thật (FBX xuất từ Blender, xem Tools/BlenderPipeline) + shader toon.
+// Model nằm ở Assets/ButcherHeroArt/Resources/ButcherHeroArt/Models, đã chuẩn hoá cao 1m, chân y=0.
+// Animation import kiểu Legacy (ButcherHeroModelPostprocessor) -> dùng component Animation.
+// Nếu thiếu model/shader (hoặc project chạy URP) -> RpgArt quay về hình khối primitive cũ.
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace ButcherHero.Playtest.Rpg
+{
+    [Serializable]
+    public class RpgModelInfo
+    {
+        public string name;
+        public string kind;
+        public float sourceHeight;
+        public float width;
+        public float height;
+        public string[] clips;
+        public string[] weapons;
+        public bool hasLid;
+    }
+
+    [Serializable]
+    public class RpgModelManifest
+    {
+        public RpgModelInfo[] models;
+    }
+
+    public static class RpgModels
+    {
+        public const string ModelFolder = "ButcherHeroArt/Models/";
+        public const string ManifestPath = "ButcherHeroArt/models_manifest";
+        public const string ToonShaderName = "ButcherHero/Toon";
+        public const string WaterShaderName = "ButcherHero/Water";
+
+        /// <summary>Xoay thêm quanh Y nếu model nhìn sai hướng sau khi import (mặc định nhìn +Z).</summary>
+        public static float ModelYaw = 0f;
+
+        private static bool _init;
+        private static bool _available;
+        private static Shader _toon;
+        private static readonly Dictionary<string, RpgModelInfo> _info = new Dictionary<string, RpgModelInfo>();
+        private static readonly Dictionary<string, GameObject> _prefabs = new Dictionary<string, GameObject>();
+        private static readonly Dictionary<string, float> _unitFix = new Dictionary<string, float>();
+        private static readonly Dictionary<string, Material> _mats = new Dictionary<string, Material>();
+
+        public static readonly int IdColor = Shader.PropertyToID("_Color");
+        public static readonly int IdFlash = Shader.PropertyToID("_Flash");
+        public static readonly int IdSelfEmission = Shader.PropertyToID("_SelfEmission");
+
+        /// <summary>Có dùng được model + shader toon không (Built-in RP, đã import FBX).</summary>
+        public static bool Available
+        {
+            get
+            {
+                if (!_init) Init();
+                return _available;
+            }
+        }
+
+        public static Shader ToonShader
+        {
+            get
+            {
+                if (!_init) Init();
+                return _toon;
+            }
+        }
+
+        private static void Init()
+        {
+            _init = true;
+            _toon = Shader.Find(ToonShaderName);
+            bool builtIn = UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline == null;
+            var manifest = Resources.Load<TextAsset>(ManifestPath);
+            if (manifest != null)
+            {
+                try
+                {
+                    var m = JsonUtility.FromJson<RpgModelManifest>(manifest.text);
+                    if (m?.models != null) foreach (var i in m.models) _info[i.name] = i;
+                }
+                catch (Exception ex) { Debug.LogWarning("[ButcherHero] models_manifest lỗi: " + ex.Message); }
+            }
+            _available = builtIn && _toon != null && _toon.isSupported && _info.Count > 0 && Resources.Load<GameObject>(ModelFolder + "butcher") != null;
+            if (!_available)
+                Debug.Log($"[ButcherHero] Dùng art primitive (builtInRP={builtIn}, toonShader={(_toon != null)}, models={_info.Count}).");
+        }
+
+        public static RpgModelInfo Info(string name)
+        {
+            if (!_init) Init();
+            return _info.TryGetValue(name, out var i) ? i : null;
+        }
+
+        /// <summary>Chiều cao gốc của asset (mét, theo pack) - dùng cho cây/đá/đạo cụ.</summary>
+        public static float NativeHeight(string name, float fallback = 1f)
+        {
+            var i = Info(name);
+            return i != null && i.sourceHeight > 0 ? i.sourceHeight : fallback;
+        }
+
+        public static bool Has(string name) => Available && GetPrefab(name) != null;
+
+        private static GameObject GetPrefab(string name)
+        {
+            if (_prefabs.TryGetValue(name, out var p)) return p;
+            p = Resources.Load<GameObject>(ModelFolder + name);
+            _prefabs[name] = p;
+            return p;
+        }
+
+        // ===================================================== MATERIALS
+        /// <summary>Material toon dùng chung theo (tint, viền, gió, màu đỉnh).</summary>
+        public static Material Toon(Color tint, float outline = 0.02f, float wind = 0f, bool vertexColor = true, Color? selfEmission = null)
+        {
+            Color em = selfEmission ?? Color.clear;
+            string key = $"{tint}|{outline:F3}|{wind:F2}|{vertexColor}|{em}";
+            if (_mats.TryGetValue(key, out var m) && m != null) return m;
+            m = new Material(ToonShader) { name = "Toon " + key };
+            m.SetColor(IdColor, tint);
+            m.SetFloat("_OutlineWidth", outline);
+            m.SetFloat("_Wind", wind);
+            m.SetFloat("_UseVertexColor", vertexColor ? 1f : 0f);
+            m.SetColor(IdSelfEmission, em);
+            m.enableInstancing = false;
+            _mats[key] = m;
+            return m;
+        }
+
+        // ===================================================== SPAWN
+        /// <summary>
+        /// Tạo model dưới parent, cao đúng <paramref name="height"/> mét, chân y=0, nhìn +Z.
+        /// Trả về transform "Visual" (cha của model) để Animate xoay/nhún.
+        /// </summary>
+        public static Transform Spawn(string name, Transform parent, float height, Material mat, bool castShadows = true)
+        {
+            var prefab = Available ? GetPrefab(name) : null;
+            if (prefab == null) return null;
+            var visual = new GameObject("Visual_" + name).transform;
+            visual.SetParent(parent, false);
+            var go = Object.Instantiate(prefab, visual, false);
+            go.name = name;
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.Euler(0, ModelYaw, 0);
+            go.transform.localScale = Vector3.one * (height * UnitFix(name, go));
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) mats[i] = mat;
+                r.sharedMaterials = mats;
+                r.shadowCastingMode = castShadows ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = true;
+                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;
+            }
+            return visual;
+        }
+
+        /// <summary>
+        /// Model đã chuẩn hoá cao 1m trong Blender. Nếu import ra đơn vị khác (vd. cm),
+        /// đo lại bounds một lần để bù.
+        /// </summary>
+        private static float UnitFix(string name, GameObject inst)
+        {
+            if (_unitFix.TryGetValue(name, out float f)) return f;
+            f = 1f;
+            bool any = false;
+            Bounds b = default;
+            foreach (var r in inst.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name.StartsWith("Weapon_")) continue;
+                if (!any) { b = r.bounds; any = true; }
+                else b.Encapsulate(r.bounds);
+            }
+            float h = any ? b.size.y / Mathf.Max(1e-4f, inst.transform.lossyScale.y) : 1f;
+            if (h > 0.01f && (h < 0.5f || h > 2f)) f = 1f / h;
+            _unitFix[name] = f;
+            return f;
+        }
+
+        /// <summary>Tìm transform con theo tên (đệ quy).</summary>
+        public static Transform Find(Transform root, string contains)
+        {
+            if (root == null) return null;
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name.IndexOf(contains, StringComparison.OrdinalIgnoreCase) >= 0) return t;
+            return null;
+        }
+
+        public static void SetFlash(Transform root, float flash, MaterialPropertyBlock mpb, Color? tint = null)
+        {
+            if (root == null) return;
+            foreach (var r in root.GetComponentsInChildren<Renderer>())
+            {
+                r.GetPropertyBlock(mpb);
+                mpb.SetFloat(IdFlash, flash);
+                if (tint.HasValue) mpb.SetColor(IdColor, tint.Value);
+                r.SetPropertyBlock(mpb);
+            }
+        }
+    }
+
+    /// <summary>Điều khiển animation Legacy: một clip vòng lặp (loco) + clip chạy một lần (đánh, trúng đòn, chết).</summary>
+    public class RpgAnim
+    {
+        private readonly Animation _anim;
+        private readonly Dictionary<string, string> _clips = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        private string _loco;
+        private string _once;
+        private float _onceEnd;
+        private bool _hold;
+
+        public bool Valid => _anim != null && _clips.Count > 0;
+
+        private RpgAnim(Animation anim)
+        {
+            _anim = anim;
+            if (_anim == null) return;
+            _anim.playAutomatically = false;
+            _anim.cullingType = AnimationCullingType.AlwaysAnimate;
+            foreach (AnimationState st in _anim)
+            {
+                string full = st.name;
+                int bar = full.LastIndexOf('|');
+                string shortName = bar >= 0 ? full.Substring(bar + 1) : full;
+                _clips[shortName] = full;
+                bool loop = shortName.StartsWith("Idle") || shortName.StartsWith("Running") || shortName.StartsWith("Walking") || shortName.StartsWith("Taunt") || shortName.StartsWith("1H_Ranged_Aiming");
+                st.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
+            }
+        }
+
+        public static RpgAnim Attach(Transform visual)
+        {
+            if (visual == null) return null;
+            var a = new RpgAnim(visual.GetComponentInChildren<Animation>());
+            return a.Valid ? a : null;
+        }
+
+        public bool Has(string clip) => _clips.ContainsKey(clip);
+
+        /// <summary>
+        /// Cho các clip đánh chạy ở layer trên, chỉ tác động từ xương <paramref name="bone"/> trở lên:
+        /// hero vừa chạy vừa chém mà chân vẫn chạy (giống bản web chồng clip).
+        /// </summary>
+        public void MakeUpperBody(string bone, params string[] clips)
+        {
+            var t = RpgModels.Find(_anim.transform, bone);
+            if (t == null) return;
+            foreach (var c in clips)
+            {
+                if (!Has(c)) continue;
+                var st = _anim[_clips[c]];
+                st.layer = 1;
+                st.AddMixingTransform(t, true);
+            }
+        }
+
+        /// <summary>Bỏ clip đang giữ (vd. hồi sinh sau khi chết) và về loco.</summary>
+        public void Reset()
+        {
+            _once = null;
+            _hold = false;
+            _anim.Stop();
+            if (_loco != null && Has(_loco)) _anim.Play(_clips[_loco]);
+        }
+
+        public float Length(string clip) => Has(clip) ? _anim[_clips[clip]].length : 0f;
+
+        /// <summary>Đổi clip nền (Idle/Running/Walking...). Không cắt ngang clip một lần.</summary>
+        public void Loco(string clip, float speed = 1f, float fade = 0.15f)
+        {
+            if (!Has(clip)) clip = "Idle";
+            if (!Has(clip)) return;
+            var st = _anim[_clips[clip]];
+            st.speed = speed;
+            if (_loco == clip && _anim.IsPlaying(_clips[clip])) return;
+            _loco = clip;
+            if (_once == null || _anim[_clips[_once]].layer > 0) _anim.CrossFade(_clips[clip], fade);
+        }
+
+        /// <summary>Chạy clip một lần rồi về loco. hold = giữ khung cuối (chết).</summary>
+        public void Play(string clip, float speed = 1f, bool hold = false, float fade = 0.08f)
+        {
+            if (!Has(clip)) return;
+            var st = _anim[_clips[clip]];
+            st.speed = speed;
+            st.time = 0f;
+            if (hold)
+            {
+                // chết: dừng mọi layer (kể cả đòn đánh nửa trên) rồi giữ khung cuối
+                foreach (AnimationState other in _anim) if (other.layer > 0) _anim.Blend(other.name, 0f, 0.05f);
+            }
+            _anim.CrossFade(_clips[clip], fade);
+            _once = clip;
+            _hold = hold;
+            _onceEnd = Time.time + st.length / Mathf.Max(0.01f, speed) - 0.1f;
+        }
+
+        public bool Busy => _once != null && _anim[_clips[_once]].layer == 0;
+
+        public void Tick()
+        {
+            if (_once == null || _hold) return;
+            if (Time.time < _onceEnd) return;
+            var st = _anim[_clips[_once]];
+            _once = null;
+            if (st.layer > 0) _anim.Blend(st.name, 0f, 0.2f);
+            else if (_loco != null && Has(_loco)) _anim.CrossFade(_clips[_loco], 0.2f);
+        }
+
+        /// <summary>Clip đầu tiên có trong danh sách (model khác nhau có bộ clip hơi khác).</summary>
+        public string First(params string[] names)
+        {
+            foreach (var n in names) if (Has(n)) return n;
+            return names.Length > 0 ? names[0] : "Idle";
+        }
+    }
+}

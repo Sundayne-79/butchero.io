@@ -1,5 +1,5 @@
-// Butcher Hero: Idle RPG - Placeholder art dựng bằng primitive (không cần model/texture).
-// Thay bằng model thật sau: chỉ cần đổi các hàm Build* trong file này.
+// Butcher Hero: Idle RPG - Art: model thật (RpgModels, FBX từ Blender + shader toon) và
+// bản dự phòng dựng bằng primitive khi chưa import model / không phải Built-in RP.
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -20,6 +20,12 @@ namespace ButcherHero.Playtest.Rpg
         public static Material Mat(Color c)
         {
             if (_cache.TryGetValue(c, out var m) && m != null) return m;
+            if (RpgModels.Available)
+            {
+                m = RpgModels.Toon(c, 0.015f, 0f, false);
+                _cache[c] = m;
+                return m;
+            }
             if (_baseMat == null)
             {
                 var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -251,6 +257,169 @@ namespace ButcherHero.Playtest.Rpg
                 height = 2.4f;
             }
             return body;
+        }
+
+        // ===================================================== MODEL THẬT (FBX)
+        private struct DecorPick
+        {
+            public string model;
+            public float scale; // nhân với chiều cao gốc của pack
+            public float wind;
+            public DecorPick(string m, float s = 1f, float w = 0f) { model = m; scale = s; wind = w; }
+        }
+
+        private static DecorPick[] DecorSet(int kind)
+        {
+            DecorPick P(string m, float s = 1f, float w = 0f) => new DecorPick(m, s, w);
+            switch (kind)
+            {
+                case 0: return new[] { P("n_Tree_04", 0.9f, 1f), P("n_Tree_04_3", 0.9f, 0.6f), P("n_Tree_05", 0.8f, 1f), P("n_Tree_05_3", 0.8f, 1f), P("n_Bush_01", 0.8f, 0.8f), P("n_Bush_02", 0.6f, 0.6f), P("n_Stone_01", 0.6f) };
+                case 1: return new[] { P("n_Stone_01", 0.9f), P("n_Stone_02", 0.9f), P("n_Stone_03", 1f), P("p_rubble_large", 0.6f), P("n_Tree_04_3", 0.8f, 0.4f) };
+                case 2: return new[] { P("n_Tree_01", 0.9f, 0.5f), P("n_Tree_02", 0.9f, 0.5f), P("n_Tree_03", 1f, 0.5f), P("n_Stone_02", 0.8f) };
+                case 3: return new[] { P("n_Tree_04_3", 0.8f, 0.3f), P("n_Stone_03", 0.8f), P("p_rubble_large", 0.5f), P("p_trunk_large_A", 1f) };
+                case 4: return new[] { P("n_Tree_04", 1f, 1f), P("n_Bush_01", 0.8f, 0.8f), P("n_Bush_02", 0.6f, 0.6f), P("n_Flover_01", 1.3f, 1f) };
+                case 5: return new[] { P("n_Mushroom_03", 3f, 0.3f), P("n_Mushroom_01_1", 2.2f, 0.2f), P("n_Flover_01", 2f, 1f), P("n_Flover_02", 2.2f, 1f), P("n_Bush_01", 0.8f, 0.8f) };
+                case 6: return new[] { P("p_barrel_large", 0.7f), P("p_barrel_small_stack", 0.8f), P("p_crates_stacked", 0.8f), P("p_banner_patternA_red", 0.8f), P("p_coin_stack_medium", 1f) };
+                case 7: return new[] { P("n_Mushroom_01_1", 2.6f, 0.2f), P("n_Mushroom_03", 3.2f, 0.3f), P("n_Bush_02", 0.6f, 0.6f) };
+                case 8: return new[] { P("n_Stone_01", 0.9f), P("p_rubble_large", 0.6f), P("p_spikes", 0.8f), P("n_Tree_04_3", 0.8f) };
+                case 9: return new[] { P("p_barrel_large", 0.7f), P("p_crates_stacked", 0.8f), P("p_column", 1.3f), P("p_torch_lit", 1.6f) };
+                case 10: return new[] { P("p_column", 1.1f), P("p_wall_half", 0.6f), P("n_Tree_04_3", 0.8f, 0.3f), P("p_candle_triple", 1.2f) };
+                case 11: return new[] { P("p_pillar_decorated", 0.8f), P("p_column", 1.3f), P("p_rubble_large", 0.6f), P("p_wall_broken", 0.6f) };
+                case 12: return new[] { P("p_wall_broken", 0.6f), P("p_wall_half", 0.6f), P("p_crates_stacked", 0.8f), P("p_spikes", 0.8f), P("p_torch_lit", 1.6f) };
+                case 13: return new[] { P("p_barrel_large", 0.7f), P("p_banner_patternA_red", 0.8f), P("p_torch_lit", 1.6f), P("n_Tree_04", 0.9f, 1f), P("p_crates_stacked", 0.8f) };
+                case 14: return new[] { P("n_Tree_04_3", 0.9f, 0.3f), P("p_spikes", 0.8f), P("p_rubble_large", 0.6f), P("p_candle_triple", 1.2f) };
+                case 15: return new[] { P("n_Tree_01", 1f, 0.5f), P("n_Tree_02", 1f, 0.5f), P("n_Tree_03", 1.1f, 0.5f), P("n_Mushroom_03", 3f, 0.3f), P("n_Bush_02", 0.6f, 0.6f) };
+                default: return new[] { P("p_pillar_decorated", 0.8f), P("p_wall_broken", 0.6f), P("p_candle_triple", 1.2f), P("p_torch_lit", 1.6f) };
+            }
+        }
+
+        /// <summary>Tint cho cây/đá theo kiểu đảo (băng xanh lạnh, dung nham cháy sém, kẹo hồng...).</summary>
+        private static Color DecorTint(int kind)
+        {
+            switch (kind)
+            {
+                case 2: return new Color(0.82f, 0.95f, 1.15f);
+                case 5: return new Color(1.15f, 0.8f, 1.05f);
+                case 8: case 14: return new Color(0.5f, 0.42f, 0.4f);
+                case 15: return new Color(0.62f, 0.75f, 1f);
+                case 16: return new Color(0.85f, 0.7f, 0.8f);
+                default: return Color.white;
+            }
+        }
+
+        /// <summary>Trang trí bằng model thật; null nếu không có model.</summary>
+        public static GameObject BuildDecorModel(BiomeStyle b, Transform parent, Vector3 pos, System.Random rng, List<Light> torchLights)
+        {
+            if (!RpgModels.Available) return null;
+            var set = DecorSet(b.decorKind);
+            var pick = set[rng.Next(set.Length)];
+            if (!RpgModels.Has(pick.model)) return null;
+            var root = new GameObject("Decor " + pick.model).transform;
+            root.SetParent(parent, false);
+            root.localPosition = pos;
+            root.localRotation = Quaternion.Euler(0, (float)rng.NextDouble() * 360f, 0);
+            float h = RpgModels.NativeHeight(pick.model) * pick.scale * (0.85f + (float)rng.NextDouble() * 0.3f);
+            var mat = RpgModels.Toon(DecorTint(b.decorKind), 0.025f, pick.wind);
+            RpgModels.Spawn(pick.model, root, h, mat);
+            if (pick.model.Contains("torch") || pick.model.Contains("candle"))
+            {
+                var lgo = new GameObject("Flame");
+                lgo.transform.SetParent(root, false);
+                lgo.transform.localPosition = new Vector3(0, h * 0.95f, 0);
+                var l = lgo.AddComponent<Light>();
+                l.type = LightType.Point;
+                l.color = new Color(1f, 0.54f, 0.16f);
+                l.range = 7f;
+                l.intensity = 1.6f;
+                l.shadows = LightShadows.None;
+                torchLights?.Add(l);
+            }
+            return root.gameObject;
+        }
+
+        /// <summary>Cỏ/hoa nhỏ rải trên mặt đảo (có gió), chỉ ở đảo thiên nhiên.</summary>
+        public static void BuildGroundCover(BiomeStyle b, LookTheme t, Transform parent, System.Random rng, float islandRadius, int count)
+        {
+            if (!RpgModels.Available) return;
+            switch (b.decorKind)
+            {
+                case 0: case 3: case 4: case 5: case 7: case 13: case 15: break;
+                default: return;
+            }
+            string[] cover = { "n_Grass_01", "n_Grass_02", "n_Grass_01", "n_Flover_01", "n_Flover_02" };
+            var grassMat = RpgModels.Toon(Color.Lerp(Color.white, t.cB * 1.4f, 0.35f), 0f, 1.2f);
+            var flowerMat = RpgModels.Toon(Color.white, 0.012f, 1.2f);
+            for (int i = 0; i < count; i++)
+            {
+                string m = cover[rng.Next(cover.Length)];
+                if (!RpgModels.Has(m)) continue;
+                double a = rng.NextDouble() * System.Math.PI * 2, r = 3 + rng.NextDouble() * (islandRadius - 4);
+                var root = new GameObject(m).transform;
+                root.SetParent(parent, false);
+                root.localPosition = new Vector3((float)(System.Math.Cos(a) * r), 0, (float)(System.Math.Sin(a) * r));
+                root.localRotation = Quaternion.Euler(0, (float)rng.NextDouble() * 360f, 0);
+                float h = (m.StartsWith("n_Grass") ? 0.45f : 0.6f) * (0.8f + (float)rng.NextDouble() * 0.5f);
+                RpgModels.Spawn(m, root, h, m.StartsWith("n_Grass") ? grassMat : flowerMat, false);
+            }
+        }
+
+        public static Transform BuildHeroModel(Transform root, out Transform weaponPivot, out Renderer blade, out RpgAnim anim)
+        {
+            weaponPivot = null; blade = null; anim = null;
+            var visual = RpgModels.Spawn("butcher", root, 2.2f, RpgModels.Toon(Color.white, 0.022f));
+            if (visual == null) return null;
+            var w = RpgModels.Find(visual, "Weapon_R");
+            if (w != null) { weaponPivot = w; blade = w.GetComponent<Renderer>(); }
+            anim = RpgAnim.Attach(visual);
+            if (anim != null)
+            {
+                anim.MakeUpperBody("spine", "1H_Melee_Attack_Chop", "2H_Melee_Attack_Chop", "2H_Melee_Attack_Spin", "Hit_A", "Throw", "Block");
+                anim.Loco("Idle");
+            }
+            return visual;
+        }
+
+        /// <summary>Model + chiều cao cho mỗi archetype; đảo chẵn/lẻ dùng biến thể khác nhau.</summary>
+        public static string EnemyModel(string archetype, int islandId, bool boss, out float height)
+        {
+            string a = archetype ?? "";
+            bool alt = islandId % 2 == 0;
+            if (boss || a.StartsWith("Gate")) { height = 4.2f; return alt ? "sf_troll_horn" : "sf_bone_golem"; }
+            if (a.StartsWith("Resource")) { height = 1.5f; return "p_chest_gold"; }
+            if (a.StartsWith("Swarm")) { height = 1.7f; return "sk_runner"; }
+            if (a.StartsWith("Tank")) { height = 2.4f; return alt ? "sf_orc_shield" : "sk_tank"; }
+            if (a.StartsWith("Ranged")) { height = 2.2f; return "sk_spitter"; }
+            if (a.StartsWith("Elite")) { height = 3.0f; return alt ? "sf_bone_golem" : "sf_troll_horn"; }
+            height = 2.2f;
+            return alt ? "sf_goblin_axe" : "sk_fighter";
+        }
+
+        public static Transform BuildEnemyModel(Transform root, string archetype, int islandId, bool boss, LookTheme theme, out float height, out RpgAnim anim)
+        {
+            anim = null;
+            string model = EnemyModel(archetype, islandId, boss, out height);
+            if (!RpgModels.Has(model)) return null;
+            Color tint = model.StartsWith("sk_") && theme != null ? theme.skelTint : Color.white;
+            Color? em = boss ? new Color(0.35f, 0.04f, 0.06f) : (archetype != null && archetype.StartsWith("Elite") ? new Color(0.25f, 0.18f, 0.02f) : (Color?)null);
+            var visual = RpgModels.Spawn(model, root, height, RpgModels.Toon(tint, model.StartsWith("sf_") ? 0.018f : 0.022f, 0f, true, em));
+            if (visual == null) return null;
+            anim = RpgAnim.Attach(visual);
+            if (anim != null)
+            {
+                anim.Loco("Idle");
+                anim.Play(anim.First("Spawn_Ground_Skeletons", "Taunt"), 1.2f);
+            }
+            return visual;
+        }
+
+        /// <summary>Rương ẩn bằng model (nắp đã đặt bản lề trong Blender).</summary>
+        public static Transform BuildChestModel(Transform root, out Transform lid)
+        {
+            lid = null;
+            var visual = RpgModels.Spawn("p_chest", root, 0.95f, RpgModels.Toon(Color.white, 0.02f));
+            if (visual == null) return null;
+            lid = RpgModels.Find(visual, "lid");
+            return visual;
         }
     }
 }
