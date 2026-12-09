@@ -71,15 +71,27 @@ namespace ButcherHero.Playtest.Rpg
 
         // ===================================================== LIGHTING
         /// <summary>Mặt trời + đèn viền + ambient bán cầu + sương mù, như scene web.</summary>
+        /// <summary>Đẩy hệ số ánh sáng (RpgScaleSettings) vào shader toon + nước qua biến global.</summary>
+        public static void ApplyShaderGlobals()
+        {
+            var a = RpgScaleSettings.Current;
+            Shader.SetGlobalFloat("_BH_LookSet", 1f);
+            Shader.SetGlobalFloat("_BH_Exposure", a.exposure);
+            Shader.SetGlobalFloat("_BH_RimMult", a.rimGlow);
+            Shader.SetGlobalFloat("_BH_Sparkle", a.waterSparkle);
+        }
+
         public static void ApplyLighting(LookTheme t, Camera cam, Light sun, ref Light rimLight)
         {
+            var a = RpgScaleSettings.Current;
+            ApplyShaderGlobals();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = t.bg;
             cam.fieldOfView = 42f;
             sun.color = t.sun;
-            sun.intensity = t.sunIntensity;
+            sun.intensity = t.sunIntensity * a.sunScale;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.75f;
+            sun.shadowStrength = a.shadowStrength;
             sun.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
             QualitySettings.shadowDistance = Mathf.Max(QualitySettings.shadowDistance, 70f);
 
@@ -92,13 +104,13 @@ namespace ButcherHero.Playtest.Rpg
                 rimLight.renderMode = LightRenderMode.ForcePixel;
             }
             rimLight.color = t.rim;
-            rimLight.intensity = 0.55f;
+            rimLight.intensity = a.rimLight;
             rimLight.transform.rotation = Quaternion.Euler(28f, 160f, 0f); // từ sau lưng, đối diện camera
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
-            RenderSettings.ambientSkyColor = H("#b4ccff") * 0.55f;
-            RenderSettings.ambientEquatorColor = Color.Lerp(H("#b4ccff"), H("#4a3a26"), 0.5f) * 0.45f;
-            RenderSettings.ambientGroundColor = H("#4a3a26") * 0.45f;
+            RenderSettings.ambientSkyColor = H("#b4ccff") * 0.55f * a.ambientScale;
+            RenderSettings.ambientEquatorColor = Color.Lerp(H("#b4ccff"), H("#4a3a26"), 0.5f) * 0.45f * a.ambientScale;
+            RenderSettings.ambientGroundColor = H("#4a3a26") * 0.45f * a.ambientScale;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = t.fog;

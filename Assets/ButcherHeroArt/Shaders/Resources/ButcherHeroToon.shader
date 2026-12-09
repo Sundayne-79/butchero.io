@@ -33,6 +33,8 @@ Shader "ButcherHero/Toon"
     float _Flash;
     fixed4 _FlashColor;
     float _Wind;
+    // hệ số global từ RpgScaleSettings (RpgLook.ApplyShaderGlobals); chưa đặt (_BH_LookSet = 0) thì giữ như cũ
+    float _BH_LookSet, _BH_Exposure, _BH_RimMult;
     fixed4 _OutlineColor;
     float _OutlineWidth;
 
@@ -117,7 +119,10 @@ Shader "ButcherHero/Toon"
                 fixed3 albedo = i.col.rgb * _Color.rgb;
                 half3 light = _LightColor0.rgb * ramp + ShadeSH9(half4(n, 1));
                 half3 c = albedo * light;
-                c += _RimColor.rgb * pow(1.0 - saturate(dot(n, v)), _RimPower);
+                half rimK = _BH_LookSet > 0.5 ? _BH_RimMult : 1.0;
+                half expo = _BH_LookSet > 0.5 ? _BH_Exposure : 1.0;
+                c += _RimColor.rgb * pow(1.0 - saturate(dot(n, v)), _RimPower) * rimK;
+                c *= expo;
                 c += (1.0 - i.col.a) * _EmissionColor.rgb * (_UseVertexColor > 0.5 ? 1 : 0);
                 c += _SelfEmission.rgb;
                 c = lerp(c, _FlashColor.rgb, _Flash);
@@ -172,7 +177,8 @@ Shader "ButcherHero/Toon"
                 float3 l = normalize(UnityWorldSpaceLightDir(i.wp));
                 UNITY_LIGHT_ATTENUATION(atten, i, i.wp);
                 half ramp = ToonRamp((dot(n, l) * 0.5 + 0.5)) * atten;
-                fixed4 col = fixed4(i.col.rgb * _Color.rgb * _LightColor0.rgb * ramp * (1 - _Flash), 1);
+                half expo = _BH_LookSet > 0.5 ? _BH_Exposure : 1.0;
+                fixed4 col = fixed4(i.col.rgb * _Color.rgb * _LightColor0.rgb * ramp * (1 - _Flash) * expo, 1);
                 UNITY_APPLY_FOG_COLOR(i.fogCoord, col, fixed4(0,0,0,0));
                 return col;
             }

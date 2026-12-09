@@ -330,7 +330,7 @@ namespace ButcherHero.Playtest.Rpg
                 l.type = LightType.Point;
                 l.color = new Color(1f, 0.54f, 0.16f);
                 l.range = 7f;
-                l.intensity = 1.6f;
+                l.intensity = 1.6f * RpgScaleSettings.Current.pointLights;
                 l.shadows = LightShadows.None;
                 torchLights?.Add(l);
             }

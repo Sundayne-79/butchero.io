@@ -102,6 +102,23 @@ namespace ButcherHero.Playtest.Rpg
                         + (first != null ? $" Bắt đầu: {first.Objective}." : ""));
         }
 
+        private float _lastPointMult = -1f;
+
+        /// <summary>Tool/Cài đặt đổi ánh sáng: áp lại đèn mặt trời, ambient, đèn viền và đèn điểm ngay.</summary>
+        private void OnLookChanged()
+        {
+            if (_theme == null || _cam == null || _sun == null) return;
+            if (RpgModels.Available) RpgLook.ApplyLighting(_theme, _cam, _sun, ref _rim);
+            float m = RpgScaleSettings.Current.pointLights;
+            if (_lastPointMult > 0f && _world != null)
+                foreach (var l in _world.GetComponentsInChildren<Light>(true))
+                    if (l.type == LightType.Point) l.intensity = l.intensity / Mathf.Max(0.01f, _lastPointMult) * m;
+            _lastPointMult = m;
+        }
+
+        private void OnEnable() => RpgScaleSettings.Changed += OnLookChanged;
+        private void OnDestroy() => RpgScaleSettings.Changed -= OnLookChanged;
+
         private void OnApplicationPause(bool pause) { if (pause) WriteSave(); }
         private void OnApplicationQuit() => WriteSave();
         private void OnDisable() => WriteSave();
@@ -178,6 +195,7 @@ namespace ButcherHero.Playtest.Rpg
             if (models)
             {
                 RpgLook.ApplyLighting(_theme, _cam, _sun, ref _rim);
+                _lastPointMult = RpgScaleSettings.Current.pointLights;
                 BuildIslandTerrain(isl.island_id);
             }
             else
@@ -302,7 +320,7 @@ namespace ButcherHero.Playtest.Rpg
                     var l = new GameObject("Flame").AddComponent<Light>();
                     l.transform.SetParent(torch, false);
                     l.transform.localPosition = new Vector3(0, 1.8f, 0);
-                    l.type = LightType.Point; l.color = new Color(1f, 0.45f, 0.15f); l.range = 8f; l.intensity = 2f;
+                    l.type = LightType.Point; l.color = new Color(1f, 0.45f, 0.15f); l.range = 8f; l.intensity = 2f * RpgScaleSettings.Current.pointLights;
                     _torchLights.Add(l);
                 }
                 if (RpgModels.Has("p_banner_patternA_red"))
@@ -350,7 +368,7 @@ namespace ButcherHero.Playtest.Rpg
             var l = new GameObject("RegenLight").AddComponent<Light>();
             l.transform.SetParent(root, false);
             l.transform.localPosition = new Vector3(0, 2f, 0);
-            l.type = LightType.Point; l.color = new Color(0.5f, 1f, 0.6f); l.range = 7f; l.intensity = 1.2f;
+            l.type = LightType.Point; l.color = new Color(0.5f, 1f, 0.6f); l.range = 7f; l.intensity = 1.2f * RpgScaleSettings.Current.pointLights;
         }
 
         /// <summary>Bãi quái: nền đất nện (tô trong mesh), hàng rào/đạo cụ theo vai trò, đuốc + cờ ở phía đường mòn.</summary>
@@ -410,7 +428,7 @@ namespace ButcherHero.Playtest.Rpg
                         var l = new GameObject("Flame").AddComponent<Light>();
                         l.transform.SetParent(t, false);
                         l.transform.localPosition = new Vector3(0, 1.6f, 0);
-                        l.type = LightType.Point; l.color = new Color(1f, 0.5f, 0.2f); l.range = 6f; l.intensity = 1.4f;
+                        l.type = LightType.Point; l.color = new Color(1f, 0.5f, 0.2f); l.range = 6f; l.intensity = 1.4f * RpgScaleSettings.Current.pointLights;
                         _torchLights.Add(l);
                     }
                 }

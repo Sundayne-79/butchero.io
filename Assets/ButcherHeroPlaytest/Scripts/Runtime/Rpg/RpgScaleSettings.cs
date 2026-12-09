@@ -36,6 +36,23 @@ namespace ButcherHero.Playtest.Rpg
         [Tooltip("Cột, tường, cờ (cổng boss, rào bãi quái).")]
         [Range(0.2f, 2f)] public float structureScale = 1f;
 
+        [Header("Ánh sáng gameplay (giảm chói)")]
+        [Tooltip("Nhân cường độ mặt trời của theme đảo.")]
+        [Range(0.3f, 1.5f)] public float sunScale = 0.8f;
+        [Tooltip("Nhân ánh sáng môi trường (ambient trời/đất).")]
+        [Range(0.2f, 1.5f)] public float ambientScale = 0.65f;
+        [Tooltip("Đèn viền tím chiếu từ sau lưng.")]
+        [Range(0f, 1.5f)] public float rimLight = 0.3f;
+        [Tooltip("Viền sáng (fresnel) trên model toon.")]
+        [Range(0f, 1.5f)] public float rimGlow = 0.45f;
+        [Tooltip("Độ sáng tổng của model + nước (1 = như cũ).")]
+        [Range(0.4f, 1.3f)] public float exposure = 0.88f;
+        [Tooltip("Lấp lánh + gợn sáng trên mặt nước.")]
+        [Range(0f, 1.5f)] public float waterSparkle = 0.35f;
+        [Tooltip("Đuốc, đèn vòng hồi máu.")]
+        [Range(0f, 1.5f)] public float pointLights = 0.65f;
+        [Range(0f, 1f)] public float shadowStrength = 0.8f;
+
         [Header("Ghi đè từng model (tên FBX, ví dụ n_Tree_04)")]
         public List<ModelScaleOverride> overrides = new List<ModelScaleOverride>();
 
@@ -64,8 +81,16 @@ namespace ButcherHero.Playtest.Rpg
 
         public static void NotifyChanged()
         {
-            Changed?.Invoke();
+            RpgLook.ApplyShaderGlobals();
             RpgModels.ApplyScaleSettings();
+            Changed?.Invoke();
+        }
+
+        public ModelScaleOverride GetOrAddOverride(string model)
+        {
+            var o = FindOverride(model);
+            if (o == null) { o = new ModelScaleOverride { model = model, scale = 1f }; overrides.Add(o); }
+            return o;
         }
 
         public static bool IsCharacterModel(string model) => RpgModels.IsCharacter(model);

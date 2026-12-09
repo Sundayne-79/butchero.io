@@ -26,6 +26,7 @@ Shader "ButcherHero/Water"
             #include "Lighting.cginc"
 
             fixed4 _Deep, _Shallow, _Foam;
+            float _BH_LookSet, _BH_Exposure, _BH_Sparkle;
             float _IslandRadius, _ShoreWidth, _WaveHeight, _Seed;
 
             struct appdata { float4 vertex : POSITION; };
@@ -62,7 +63,8 @@ Shader "ButcherHero/Water"
 
                 // dải sáng gợn sóng (toon, 2 bậc)
                 float ripple = sin(i.wp.x * 0.8 + t * 1.6) * sin(i.wp.z * 0.7 - t * 1.3);
-                col += step(0.82, ripple) * 0.06 * (0.4 + sh);
+                half spk = _BH_LookSet > 0.5 ? _BH_Sparkle : 1.0;
+                col += step(0.82, ripple) * 0.06 * (0.4 + sh) * spk;
 
                 // 2 vòng bọt: một bám bờ, một trôi ra rồi mờ dần
                 float f1 = 1.0 - smoothstep(0.25, 0.55, abs(d - 0.35 - 0.25 * sin(ang * 9.0 + t * 1.8)));
@@ -74,10 +76,11 @@ Shader "ButcherHero/Water"
                 // lấp lánh
                 float2 cell = floor(i.wp.xz * 1.5);
                 float tw = hash(cell + floor(t * 2.0));
-                col += step(0.995, tw) * 0.5;
+                col += step(0.995, tw) * 0.5 * spk;
 
                 // ánh mặt trời nhẹ
                 col *= 0.75 + 0.35 * _LightColor0.rgb;
+                col *= _BH_LookSet > 0.5 ? _BH_Exposure : 1.0;
                 fixed4 c = fixed4(col, 1);
                 UNITY_APPLY_FOG(i.fogCoord, c);
                 return c;
