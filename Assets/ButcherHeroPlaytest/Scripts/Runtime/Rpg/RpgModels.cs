@@ -38,8 +38,15 @@ namespace ButcherHero.Playtest.Rpg
         /// <summary>Xoay thêm quanh Y nếu model nhìn sai hướng sau khi import (mặc định nhìn +Z).</summary>
         public static float ModelYaw = 0f;
 
-        /// <summary>Model nhân vật (hero butcher, quái sk_/sf_) sau khi convert nhìn về -Z: xoay 180° để mặt hướng theo chiều di chuyển (+Z).</summary>
-        public static float CharacterYaw = 180f;
+        /// <summary>
+        /// Hướng mặt model nhân vật (hero butcher, quái sk_/sf_). Mặc định tự dò: đo hướng mũi chân (foot -> toe) trong rig
+        /// rồi xoay để mũi chân chỉ +Z = chiều di chuyển. Đặt CharacterYawOverride (0/180...) để ép tay nếu cần.
+        /// </summary>
+        public static float? CharacterYawOverride = null;
+        private static readonly Dictionary<string, float> _faceYaw = new Dictionary<string, float>();
+
+        /// <summary>Danh sách model đã spawn: để tool scale đổi kích thước ngay khi đang Play.</summary>
+        private static readonly List<(Transform t, string name, float baseScale)> _spawned = new List<(Transform, string, float)>();
 
         public static bool IsCharacter(string name) => name == "butcher" || name.StartsWith("sk_") || name.StartsWith("sf_");
 
@@ -92,6 +99,15 @@ namespace ButcherHero.Playtest.Rpg
             _available = builtIn && _toon != null && _toon.isSupported && _info.Count > 0 && Resources.Load<GameObject>(ModelFolder + "butcher") != null;
             if (!_available)
                 Debug.Log($"[ButcherHero] Dùng art primitive (builtInRP={builtIn}, toonShader={(_toon != null)}, models={_info.Count}).");
+        }
+
+        /// <summary>Tên mọi model trong manifest (cho Scale Tool).</summary>
+        public static List<string> AllModelNames()
+        {
+            if (!_init) Init();
+            var l = new List<string>(_info.Keys);
+            l.Sort(StringComparer.Ordinal);
+            return l;
         }
 
         public static RpgModelInfo Info(string name)
@@ -149,8 +165,11 @@ namespace ButcherHero.Playtest.Rpg
             var go = Object.Instantiate(prefab, visual, false);
             go.name = name;
             go.transform.localPosition = Vector3.zero;
-            go.transform.localRotation = Quaternion.Euler(0, ModelYaw + (IsCharacter(name) ? CharacterYaw : 0f), 0);
-            go.transform.localScale = Vector3.one * (height * UnitFix(name, go));
+            go.transform.localRotation = Quaternion.Euler(0, ModelYaw, 0);
+            if (IsCharacter(name)) go.transform.localRotation = Quaternion.Euler(0, ModelYaw + FaceYaw(name, go, visual), 0);
+            float baseScale = height * UnitFix(name, go);
+            go.transform.localScale = Vector3.one * (baseScale * RpgScaleSettings.Current.Multiplier(name));
+            _spawned.Add((go.transform, name, baseScale));
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
                 var mats = r.sharedMaterials;
@@ -183,6 +202,60 @@ namespace ButcherHero.Playtest.Rpg
             if (h > 0.01f && (h < 0.5f || h > 2f)) f = 1f / h;
             _unitFix[name] = f;
             return f;
+        }
+
+        /// <summary>
+        /// Góc Y để model nhìn +Z. Dò từ xương chân ở tư thế gốc: vector foot -> toe chiếu xuống mặt đất là hướng mặt.
+        /// Không có xương chân thì dùng mắt/hàm so với đầu, cuối cùng mặc định 0°.
+        /// </summary>
+        private static float FaceYaw(string name, GameObject inst, Transform visual)
+        {
+            if (CharacterYawOverride.HasValue) return CharacterYawOverride.Value;
+            if (_faceYaw.TryGetValue(name, out float y)) return y;
+            Vector3 dir = Vector3.zero;
+            var bones = inst.GetComponentsInChildren<Transform>(true);
+            bool Rig(Transform t) { var n = t.name.ToLowerInvariant(); return !n.StartsWith("ik") && !n.StartsWith("control") && !n.Contains("roll"); }
+            foreach (var side in new[] { ".l", ".r" })
+            {
+                Transform foot = null, toe = null;
+                foreach (var t in bones)
+                {
+                    if (!Rig(t)) continue;
+                    var n = t.name.ToLowerInvariant();
+                    if (foot == null && n.StartsWith("foot" + side)) foot = t;
+                    if (toe == null && (n.StartsWith("toes" + side) || n.StartsWith("toe" + side)) && !n.Contains("end")) toe = t;
+                }
+                if (foot != null && toe != null) dir += visual.InverseTransformPoint(toe.position) - visual.InverseTransformPoint(foot.position);
+            }
+            if (new Vector2(dir.x, dir.z).sqrMagnitude < 1e-8f)
+            {
+                Transform head = null, face = null;
+                foreach (var t in bones)
+                {
+                    var n = t.name.ToLowerInvariant();
+                    if (head == null && n.StartsWith("head")) head = t;
+                    if (face == null && (n.StartsWith("jaw") || n.StartsWith("eye"))) face = t;
+                }
+                if (head != null && face != null) dir = visual.InverseTransformPoint(face.position) - visual.InverseTransformPoint(head.position);
+            }
+            dir.y = 0;
+            // hướng hiện tại -> +Z: cộng thêm góc quay (dir đo khi model đang xoay ModelYaw)
+            y = dir.sqrMagnitude > 1e-8f ? -Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg : 0f;
+            _faceYaw[name] = y;
+            Debug.Log($"[ButcherHero] {name}: hướng mặt dò được {y:0}° (foot->toe {dir})");
+            return y;
+        }
+
+        /// <summary>Áp lại hệ số scale (RpgScaleSettings) cho mọi model đang có trong scene.</summary>
+        public static void ApplyScaleSettings()
+        {
+            var cfg = RpgScaleSettings.Current;
+            for (int i = _spawned.Count - 1; i >= 0; i--)
+            {
+                var e = _spawned[i];
+                if (e.t == null) { _spawned.RemoveAt(i); continue; }
+                e.t.localScale = Vector3.one * (e.baseScale * cfg.Multiplier(e.name));
+            }
         }
 
         /// <summary>Tìm transform con theo tên (đệ quy).</summary>

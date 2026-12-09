@@ -405,6 +405,7 @@ namespace ButcherHero.Playtest.Rpg
             Color tint = model.StartsWith("sk_") && theme != null ? theme.skelTint : Color.white;
             Color? em = boss ? new Color(0.35f, 0.04f, 0.06f) : (archetype != null && archetype.StartsWith("Elite") ? new Color(0.25f, 0.18f, 0.02f) : (Color?)null);
             var visual = RpgModels.Spawn(model, root, height, RpgModels.Toon(tint, model.StartsWith("sf_") ? 0.018f : 0.022f, 0f, true, em));
+            height *= RpgScaleSettings.Current.Multiplier(model); // thanh máu đặt theo chiều cao sau scale
             if (visual == null) return null;
             anim = RpgAnim.Attach(visual);
             if (anim != null)

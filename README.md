@@ -33,6 +33,12 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 - HUD: minimap, thanh máu, boss bar, thanh ô vũ khí khóa theo `slots.weapon.unlock_map`, bảng Nâng cấp / Rương (gacha 25 cấp + pity) / Túi đồ / Bản đồ (đi đảo) / Cài đặt (tốc độ x1-x3, cheat, reset, validator).
 - Đồ họa học theo prototype web "Glutton Hook": shader toon 4 bậc + viền đen + rim light, mặt trời ấm + đèn viền tím, sương mù màu biển, vignette. Hero và quái là model riêng có animation (chạy, chém, trúng đòn, chết, ăn mừng); hero vừa chạy vừa chém (animation nửa thân trên).
 - Thiếu model hoặc project chạy URP thì game tự quay về hình khối cũ (`RpgArt.Build*`).
+- Hướng mặt nhân vật: lúc spawn, game đo hướng mũi chân (xương foot -> toe) của rig rồi xoay model cho mũi chân chỉ đúng chiều di chuyển. Console in góc dò được cho từng model. Muốn ép tay thì đặt `RpgModels.CharacterYawOverride`.
+- **Scale Tool** (menu **Butcher Hero → Art → Scale Tool**): chỉnh kích thước đồ vật so với hero.
+  - Có slider theo nhóm: đồ vật chung, cây, đá, bụi cỏ, thùng/rương, cột/tường, hero, quái. Có thể ghi đè riêng từng model.
+  - Bảng hiện chiều cao (m) và tỉ lệ so với hero. Nút "Dựng hàng so sánh" xếp hero và mọi model thành 1 hàng trong Scene.
+  - Đang Play thì đổi là thấy ngay. Bấm **Save** để lưu `Assets/ButcherHeroPlaytest/Resources/ButcherHero/RpgScaleSettings.asset`.
+  - Trong game, mục Cài đặt có 3 slider nhanh: Đồ vật, Hero, Quái.
 
 ### Art pipeline (Blender → Unity)
 | Thư mục | Nội dung |

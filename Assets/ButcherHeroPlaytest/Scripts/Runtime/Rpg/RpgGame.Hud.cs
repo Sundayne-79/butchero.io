@@ -476,6 +476,22 @@ namespace ButcherHero.Playtest.Rpg
         {
             GUILayout.Label("<b>CÀI ĐẶT / DEBUG</b>", _title);
             _sim.Save.autoAdvance = GUILayout.Toggle(_sim.Save.autoAdvance, " Tự sang đảo mới sau khi thắng Boss", GUILayout.Height(40));
+            // tỉ lệ đồ vật / nhân vật (đầy đủ hơn: Butcher Hero > Art > Scale Tool trong Editor)
+            var sc = RpgScaleSettings.Current;
+            float before = sc.propScale + sc.heroScale + sc.enemyScale;
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Đồ vật x{sc.propScale:0.00}", _small, GUILayout.Width(170));
+            sc.propScale = GUILayout.HorizontalSlider(sc.propScale, 0.3f, 1.3f, GUILayout.Height(30));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Hero x{sc.heroScale:0.00}", _small, GUILayout.Width(170));
+            sc.heroScale = GUILayout.HorizontalSlider(sc.heroScale, 0.6f, 1.4f, GUILayout.Height(30));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label($"Quái x{sc.enemyScale:0.00}", _small, GUILayout.Width(170));
+            sc.enemyScale = GUILayout.HorizontalSlider(sc.enemyScale, 0.6f, 1.4f, GUILayout.Height(30));
+            GUILayout.EndHorizontal();
+            if (!Mathf.Approximately(before, sc.propScale + sc.heroScale + sc.enemyScale)) RpgScaleSettings.NotifyChanged();
             GUILayout.BeginHorizontal();
             GUILayout.Label("Tốc độ game:", _small, GUILayout.Width(170));
             foreach (var sp in new[] { 1f, 2f, 3f })
