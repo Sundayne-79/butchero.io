@@ -31,6 +31,8 @@ namespace ButcherHero.Playtest.Rpg
         public float leashRange = 16f;
         public int hiddenChestKeys = 3;
         public Vector3 cameraOffset = new Vector3(0, 13f, -10f);
+        [Tooltip("Nhân khoảng cách camera (giữ nguyên góc nhìn). >1 = zoom ra xa.")]
+        public float cameraDistanceMult = 1.3f;
 
         // state
         private PlaytestSimulation _sim;
@@ -273,7 +275,7 @@ namespace ButcherHero.Playtest.Rpg
             if (_hero.body == null) _hero.body = RpgArt.BuildHero(heroRoot, out _hero.weaponPivot, out _hero.blade);
             RefreshHeroLook();
             _sim.HeroHp = _sim.Stats.maxHp;
-            _cam.transform.position = heroRoot.position + cameraOffset;
+            _cam.transform.position = heroRoot.position + cameraOffset * cameraDistanceMult;
             _cam.transform.LookAt(heroRoot.position + Vector3.up);
         }
 
@@ -485,7 +487,10 @@ namespace ButcherHero.Playtest.Rpg
             _hero.root.localScale = Vector3.one * HeroVisualScale();
         }
 
-        private float HeroVisualScale()
+        /// <summary>visual_scale của sheet (1.0 -> 2.2) giảm nhẹ để hero không lấn quái ở đảo cuối (tối đa ~1.5x).</summary>
+        private float HeroVisualScale() => 1f + (SheetVisualScale() - 1f) * 0.42f;
+
+        private float SheetVisualScale()
         {
             var ms = database.heroStats.milestone_benchmarks;
             if (ms == null || ms.Count == 0) return 1f;
@@ -506,15 +511,13 @@ namespace ButcherHero.Playtest.Rpg
             e.ApplyArchetype(arch);
             e.maxHp = e.hp = Math.Max(1, hp);
             e.atk = atk;
+            // kích thước đã nằm trong chiều cao model theo archetype (RpgArt.EnemyModel); chỉ boss phóng thêm
             if (boss)
             {
-                e.scale = 1.25f;
+                e.scale = 1.15f;
                 e.attackInterval = _sim.BossAttackInterval;
                 e.moveSpeed = 2.4f;
             }
-            else if (e.archetype.StartsWith("Tank")) e.scale = 1.15f;
-            else if (e.archetype.StartsWith("Elite")) e.scale = 1.1f;
-            else if (e.archetype.StartsWith("Swarm")) e.scale = 0.9f;
 
             e.root = new GameObject(boss ? $"BOSS {name}" : name).transform;
             e.root.SetParent(_world, false);
@@ -1024,7 +1027,7 @@ namespace ButcherHero.Playtest.Rpg
             float heroScale = _hero.root.localScale.x;
             Vector3 focus = _hero.root.position + Vector3.up * heroScale;
             if (_boss != null) focus = Vector3.Lerp(focus, _boss.root.position, 0.3f);
-            Vector3 want = focus + cameraOffset * _zoom * Mathf.Lerp(1f, heroScale, 0.5f) * (_boss != null ? 1.15f : 1f);
+            Vector3 want = focus + cameraOffset * cameraDistanceMult * _zoom * Mathf.Lerp(1f, heroScale, 0.5f) * (_boss != null ? 1.15f : 1f);
             _cam.transform.position = Vector3.Lerp(_cam.transform.position, want, 1f - Mathf.Exp(-dt * 6f));
             _cam.transform.rotation = Quaternion.Slerp(_cam.transform.rotation, Quaternion.LookRotation(focus - _cam.transform.position), 1f - Mathf.Exp(-dt * 8f));
         }
