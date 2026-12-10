@@ -17,8 +17,23 @@ namespace ButcherHero.Playtest.Rpg
         public float rotationY;
         [Tooltip("Chiều cao gốc khi đặt (m), trước khi nhân scale.")]
         public float height = 1f;
-        [Tooltip("Scale đều của vật (kéo Scale trong Scene).")]
+        [Tooltip("Scale đều của vật.")]
         public float scale = 1f;
+        [Tooltip("Xoay đủ 3 trục X Y Z (độ). (0,0,0) = chỉ dùng rotationY (bố cục cũ).")]
+        public Vector3 euler;
+        [Tooltip("Scale riêng từng trục X Y Z, nhân với scale. (0,0,0) = (1,1,1).")]
+        public Vector3 axisScale = Vector3.one;
+
+        public Quaternion Rotation => Quaternion.Euler(euler == Vector3.zero ? new Vector3(0, rotationY, 0) : euler);
+        public Vector3 Scale3
+        {
+            get
+            {
+                float u = scale > 0.01f ? scale : 1f;
+                var a = axisScale == Vector3.zero ? Vector3.one : axisScale;
+                return a * u;
+            }
+        }
         [Tooltip("Độ đung đưa theo gió (cây, bụi, hoa).")]
         public float wind;
     }

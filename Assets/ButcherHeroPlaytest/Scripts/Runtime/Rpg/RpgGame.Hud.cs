@@ -159,6 +159,26 @@ namespace ButcherHero.Playtest.Rpg
                 float bw = 80f * s, bh = 10f * s;
                 Bar(new Rect(sp.x - bw / 2, Screen.height - sp.y, bw, bh), (float)(_sim.HeroHp / _sim.Stats.maxHp), new Color(0.3f, 0.9f, 0.4f));
             }
+            // biển khóa trên cổng cầu sang đảo kế
+            foreach (var z in _zones.Values)
+            {
+                if (!z.hasBridge || z.bridgeOpen) continue;
+                var sp = _cam.WorldToScreenPoint(z.root.position + new Vector3(0, 4.6f, z.bridgeGateZ));
+                if (sp.z < 0 || sp.x < -300 || sp.x > Screen.width + 300 || sp.y < -100 || sp.y > Screen.height + 100) continue;
+                var nx = database.islands.GetIsland(z.id + 1);
+                string need = $"Mở khi hạ Gate Boss đảo {z.id}";
+                if (z.id == _builtIsland && _plan != null && _plan.camps.Count > 0)
+                {
+                    int done = 0;
+                    for (int i = 0; i < _plan.camps.Count; i++) if (_sim.CampDone(i)) done++;
+                    need += done < _plan.camps.Count ? $"\n(dọn bãi quái {done}/{_plan.camps.Count} để gọi Boss)" : "\n(Boss đã sẵn sàng ở Cổng đỏ)";
+                }
+                var old = _small.fontSize;
+                _small.fontSize = Mathf.RoundToInt(16 * s);
+                Shadow(new Rect(sp.x - 180 * s, Screen.height - sp.y - 50 * s, 360 * s, 70 * s),
+                    $"<b><color=#FFD54F>[KHÓA]</color> Đảo {z.id + 1}: {nx?.name}</b>\n<size={Mathf.RoundToInt(13 * s)}>{need}</size>", _small, TextAnchor.MiddleCenter);
+                _small.fontSize = old;
+            }
             // vòng hồi quái ở spawner trống
             if (_spawners != null && _boss == null)
             {
@@ -465,7 +485,7 @@ namespace ButcherHero.Playtest.Rpg
                 GUI.enabled = unlocked && !here;
                 var plan = IslandProgression.Get(database, i.island_id);
                 string camps = string.Join(", ", plan.camps.Select(c => $"{c.mob.name} x{c.quota}"));
-                string txt = $"{(here ? "> " : unlocked ? "" : "[khóa] ")}<b>{i.island_id}. {i.name}</b>  <size=15>{i.biome} | Boss HP {PlaytestSimulation.Fmt(i.gate_boss_hp)} | DPS gợi ý {PlaytestSimulation.Fmt(i.recommended_power)}</size>\n<size=13>{camps}  |  Mở: {i.unlock_milestone}</size>";
+                string txt = $"{(here ? "> " : unlocked ? "" : "[khóa] ")}<b>{i.island_id}. {i.name}</b>  <size=15>{i.biome} | Boss HP {PlaytestSimulation.Fmt(i.gate_boss_hp)} | DPS gợi ý {PlaytestSimulation.Fmt(i.recommended_power)}</size>\n<size=13>{camps}  |  Thưởng: {i.unlock_milestone}{(unlocked || i.island_id == 1 ? "" : $"  |  Mở khóa: hạ Gate Boss đảo {i.island_id - 1} rồi đi qua cầu")}</size>";
                 if (GUILayout.Button(txt, _btn, GUILayout.Height(72))) { _panel = Panel.None; TravelTo(i.island_id); }
                 GUI.enabled = true;
             }
@@ -475,7 +495,6 @@ namespace ButcherHero.Playtest.Rpg
         private void DrawSettingsPanel()
         {
             GUILayout.Label("<b>CÀI ĐẶT / DEBUG</b>", _title);
-            _sim.Save.autoAdvance = GUILayout.Toggle(_sim.Save.autoAdvance, " Tự sang đảo mới sau khi thắng Boss", GUILayout.Height(40));
             // tỉ lệ đồ vật / nhân vật (đầy đủ hơn: Butcher Hero > Art > Scale Tool trong Editor)
             var sc = RpgScaleSettings.Current;
             float before = sc.propScale + sc.heroScale + sc.enemyScale;

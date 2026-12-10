@@ -342,8 +342,8 @@ namespace ButcherHero.Playtest.Rpg
             var root = new GameObject("Decor " + d.model).transform;
             root.SetParent(parent, false);
             root.localPosition = d.position;
-            root.localRotation = Quaternion.Euler(0, d.rotationY, 0);
-            root.localScale = Vector3.one * (d.scale > 0.01f ? d.scale : 1f);
+            root.localRotation = d.Rotation;
+            root.localScale = d.Scale3;
             float h = d.height > 0.01f ? d.height : RpgModels.NativeHeight(d.model);
             Color tint = d.group == RpgPlaced.GroupCamp ? Color.white : DecorTint(b.decorKind);
             RpgModels.Spawn(d.model, root, h, RpgModels.Toon(tint, 0.025f, d.wind));

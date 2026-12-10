@@ -62,7 +62,6 @@ namespace ButcherHero.Playtest.Rpg
         private float _autosave;
         private int _builtIsland = -1;
         private BiomeStyle _biome;
-        private float _pendingTravelTimer = -1f;
 
         public PlaytestSimulation Sim => _sim;
 
@@ -84,7 +83,9 @@ namespace ButcherHero.Playtest.Rpg
             if (_sim == null) return;
             editorNoSave = true;
             if (_boss != null) EndBoss(false);
-            _sim.Save.currentIsland = Mathf.Clamp(islandId, 1, _sim.MaxIsland);
+            islandId = Mathf.Clamp(islandId, 1, _sim.MaxIsland);
+            _sim.Save.unlockedIsland = Mathf.Max(_sim.Save.unlockedIsland, islandId);
+            _sim.Save.currentIsland = islandId;
             BuildIsland();
         }
 
@@ -128,7 +129,7 @@ namespace ButcherHero.Playtest.Rpg
         private void AnnounceIsland()
         {
             var first = _plan != null && _plan.camps.Count > 0 ? _plan.camps[0] : null;
-            _sim.AddLog($"Đảo {_sim.Island.island_id}: {_sim.Island.name}. Theo đường mòn dọn {_plan?.camps.Count ?? 0} bãi quái rồi tới Cổng Boss."
+            _sim.AddLog($"Đảo {_sim.Island.island_id}: {_sim.Island.name}. Theo đường mòn dọn {_plan?.camps.Count ?? 0} bãi quái rồi tới Cổng Boss. Hạ Boss mở cổng cầu sang đảo kế."
                         + (first != null ? $" Bắt đầu: {first.Objective}." : ""));
         }
 
@@ -140,8 +141,8 @@ namespace ButcherHero.Playtest.Rpg
             if (_theme == null || _cam == null || _sun == null) return;
             if (RpgModels.Available) RpgLook.ApplyLighting(_theme, _cam, _sun, ref _rim);
             float m = RpgScaleSettings.Current.pointLights;
-            if (_lastPointMult > 0f && _world != null)
-                foreach (var l in _world.GetComponentsInChildren<Light>(true))
+            if (_lastPointMult > 0f && _root != null)
+                foreach (var l in _root.GetComponentsInChildren<Light>(true))
                     if (l.type == LightType.Point) l.intensity = l.intensity / Mathf.Max(0.01f, _lastPointMult) * m;
             _lastPointMult = m;
         }
@@ -205,44 +206,124 @@ namespace ButcherHero.Playtest.Rpg
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
         }
 
+        // ===================================================== THẾ GIỚI
+        // 17 đảo xếp thành chuỗi liền nhau theo hướng bắc. Đảo N nối đảo N+1 bằng cây cầu sau Cổng Boss.
+        // Giữa cầu có cổng khóa, mở khi hạ Gate Boss đảo N (unlockedIsland > N, theo master sheet).
+        // Gốc toạ độ luôn là tâm đảo đang đứng: sang đảo khác thì dời cả thế giới, nên mọi logic cũ
+        // (đường mòn, bãi quái, cổng boss, minimap) vẫn tính theo toạ độ của 1 đảo.
+        private class ZoneView
+        {
+            public int id;
+            public Transform root;
+            public IslandPlan plan;
+            public BiomeStyle biome;
+            public LookTheme theme;
+            public RpgMapLayout layout;
+            public bool hasBridge, bridgeOpen;
+            public float bridgeStartZ, bridgeEndZ, bridgeGateZ; // toạ độ z trong đảo (cầu nằm trên trục x = 0)
+            public Transform bridgeBars;
+        }
+
+        private const float BridgeGap = 14f;       // khoảng nước giữa 2 đảo (m)
+        private const float BridgeHalfWidth = 2.4f;
+        private const float EdgePad = 2.2f;        // viền đảo nhô ra ngoài bán kính đi được
+        private Transform _root;
+        private Renderer _seaRenderer;
+        private readonly Dictionary<int, ZoneView> _zones = new Dictionary<int, ZoneView>();
+        private Vector3 _origin;
+        private float[] _zoneZ;
+
+        private float ZoneGlobalZ(int id)
+        {
+            int n = _sim.MaxIsland;
+            if (_zoneZ == null || _zoneZ.Length != n + 1)
+            {
+                _zoneZ = new float[n + 1];
+                for (int k = 2; k <= n; k++)
+                    _zoneZ[k] = _zoneZ[k - 1] + IslandProgression.Get(database, k - 1).radius + IslandProgression.Get(database, k).radius + EdgePad * 2f + BridgeGap;
+            }
+            return _zoneZ[Mathf.Clamp(id, 1, n)];
+        }
+
+        private Vector3 ZonePos(int id) => new Vector3(0, 0, ZoneGlobalZ(id)) - _origin;
+
+        /// <summary>Dựng lại toàn bộ: đảo hiện tại + 2 đảo kề, hero ở Vòng Hồi Máu.</summary>
         private void BuildIsland()
         {
-            if (_world != null) Destroy(_world.gameObject);
+            if (_root != null) Destroy(_root.gameObject);
+            foreach (var e in _enemies) if (e.root != null) Destroy(e.root.gameObject);
             _enemies.Clear(); _projectiles.Clear(); _telegraphs.Clear(); _pickups.Clear(); _chests.Clear(); _floats.Clear();
+            _zones.Clear();
+            _torchLights.Clear();
             _boss = null;
 
-            var isl = _sim.Island;
-            _builtIsland = isl.island_id;
-            _biome = RpgArt.Biome(isl.island_id);
-            _world = new GameObject($"Island {isl.island_id} - {isl.name}").transform;
-            var rng = new System.Random(isl.island_id * 7919);
-            _plan = _sim.Plan;
-            _sim.EnsureCampProgress();
-            _layout = RpgMapLayout.Load(isl.island_id);
+            int cur = _sim.Island.island_id;
+            _root = new GameObject("World").transform;
+            _origin = new Vector3(0, 0, ZoneGlobalZ(cur));
+            BuildSea();
+            EnsureZones(cur);
+            SetCurrentZone(cur);
 
-            bool models = RpgModels.Available;
-            _theme = RpgLook.ForIsland(isl.island_id, _biome);
-            _torchLights.Clear();
-            if (models)
+            // hero xuất phát trong Vòng Hồi Máu
+            var heroRoot = new GameObject("Hero").transform;
+            heroRoot.SetParent(_root, false);
+            heroRoot.position = StartPos;
+            heroRoot.rotation = Quaternion.LookRotation(Vector3.forward);
+            _hero = new RpgHeroView { root = heroRoot };
+            _hero.body = RpgArt.BuildHeroModel(heroRoot, out _hero.weaponPivot, out _hero.blade, out _hero.anim);
+            if (_hero.body == null) _hero.body = RpgArt.BuildHero(heroRoot, out _hero.weaponPivot, out _hero.blade);
+            RefreshHeroLook();
+            _sim.HeroHp = _sim.Stats.maxHp;
+            _cam.transform.position = heroRoot.position + cameraOffset * cameraDistanceMult;
+            _cam.transform.LookAt(heroRoot.position + Vector3.up);
+            Physics.SyncTransforms();
+        }
+
+        /// <summary>Giữ đảo cur và 2 đảo kề, huỷ đảo xa.</summary>
+        private void EnsureZones(int cur)
+        {
+            foreach (var id in _zones.Keys.ToList())
             {
-                RpgLook.ApplyLighting(_theme, _cam, _sun, ref _rim);
-                _lastPointMult = RpgScaleSettings.Current.pointLights;
-                BuildIslandTerrain(isl.island_id);
+                if (Mathf.Abs(id - cur) <= 1) continue;
+                var z = _zones[id];
+                _chests.RemoveAll(c => c.id.StartsWith(id + "_"));
+                _torchLights.RemoveAll(l => l == null || l.transform.IsChildOf(z.root));
+                Destroy(z.root.gameObject);
+                _zones.Remove(id);
             }
+            for (int id = Mathf.Max(1, cur - 1); id <= Mathf.Min(_sim.MaxIsland, cur + 1); id++)
+                if (!_zones.ContainsKey(id)) BuildZone(id);
+        }
+
+        private ZoneView BuildZone(int id)
+        {
+            var isl = database.islands.GetIsland(id) ?? database.islands.islands[0];
+            var z = new ZoneView { id = id, plan = IslandProgression.Get(database, id), biome = RpgArt.Biome(id) };
+            z.theme = RpgLook.ForIsland(id, z.biome);
+            z.layout = RpgMapLayout.Load(id);
+            z.root = new GameObject($"Island {id} - {isl.name}").transform;
+            z.root.SetParent(_root, false);
+            z.root.position = ZonePos(id);
+            _zones[id] = z;
+            // dựng bằng các hàm sẵn có: tạm trỏ trạng thái "đảo hiện tại" sang đảo đang dựng
+            var kPlan = _plan; var kBiome = _biome; var kTheme = _theme; var kLayout = _layout; var kWorld = _world;
+            _plan = z.plan; _biome = z.biome; _theme = z.theme; _layout = z.layout; _world = z.root;
+            try
+            {
+                BuildZoneContents(isl);
+                BuildBridge(z);
+            }
+            finally { _plan = kPlan; _biome = kBiome; _theme = kTheme; _layout = kLayout; _world = kWorld; }
+            return z;
+        }
+
+        private void BuildZoneContents(IslandEntry isl)
+        {
+            var rng = new System.Random(isl.island_id * 7919);
+            bool models = RpgModels.Available;
+            if (models) BuildIslandTerrain(isl.island_id);
             else
             {
-                _cam.backgroundColor = _biome.sky;
-                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-                RenderSettings.ambientLight = _biome.ambient * 0.75f;
-                RenderSettings.fog = true;
-                RenderSettings.fogMode = FogMode.Linear;
-                RenderSettings.fogColor = _biome.sky;
-                RenderSettings.fogStartDistance = 45f;
-                RenderSettings.fogEndDistance = 110f;
-                _sun.color = isl.island_id >= 15 ? new Color(1f, 0.75f, 0.75f) : isl.island_id == 16 ? new Color(0.7f, 0.8f, 1f) : Color.white;
-
-                // biển + đảo
-                RpgArt.Prim(PrimitiveType.Cube, _world, new Vector3(0, -0.8f, 0), new Vector3(400f, 0.2f, 400f), _biome.water, "Sea");
                 RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(0, -0.45f, 0), new Vector3(IslandRadius * 2f + 3f, 0.4f, IslandRadius * 2f + 3f), _biome.groundEdge, "Shore");
                 RpgArt.Prim(PrimitiveType.Cylinder, _world, new Vector3(0, -0.25f, 0), new Vector3(IslandRadius * 2f, 0.25f, IslandRadius * 2f), _biome.ground, "Ground");
             }
@@ -287,7 +368,7 @@ namespace ButcherHero.Playtest.Rpg
                 var p = useLayout && i < _layout.chestSpots.Count ? _layout.chestSpots[i] : V(_plan.chestSpots[i]);
                 var root = new GameObject($"HiddenChest {id}").transform;
                 root.SetParent(_world, false);
-                root.position = p;
+                root.localPosition = p;
                 root.rotation = Quaternion.Euler(0, (float)rng.NextDouble() * 360f, 0);
                 Transform lidPivot = null;
                 if (RpgArt.BuildChestModel(root, out var modelLid) == null || modelLid == null)
@@ -309,6 +390,35 @@ namespace ButcherHero.Playtest.Rpg
                 _chests.Add(chest);
             }
 
+        }
+
+        /// <summary>Đặt đảo id làm đảo hiện tại: ánh sáng, nước, bãi quái, spawner.</summary>
+        private void SetCurrentZone(int id)
+        {
+            var z = _zones[id];
+            var isl = database.islands.GetIsland(id) ?? database.islands.islands[0];
+            _builtIsland = id;
+            _plan = z.plan; _biome = z.biome; _theme = z.theme; _layout = z.layout; _world = z.root;
+            _sim.EnsureCampProgress();
+            if (RpgModels.Available)
+            {
+                RpgLook.ApplyLighting(_theme, _cam, _sun, ref _rim);
+                _lastPointMult = RpgScaleSettings.Current.pointLights;
+            }
+            else
+            {
+                _cam.backgroundColor = _biome.sky;
+                RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+                RenderSettings.ambientLight = _biome.ambient * 0.75f;
+                RenderSettings.fog = true;
+                RenderSettings.fogMode = FogMode.Linear;
+                RenderSettings.fogColor = _biome.sky;
+                RenderSettings.fogStartDistance = 45f;
+                RenderSettings.fogEndDistance = 110f;
+                _sun.color = isl.island_id >= 15 ? new Color(1f, 0.75f, 0.75f) : isl.island_id == 16 ? new Color(0.7f, 0.8f, 1f) : Color.white;
+            }
+            UpdateSea();
+
             // spawner thuộc từng bãi: rải đều trong bãi, mỗi spawner giữ 1 quái
             var sp = new List<Vector3>(); var spCamp = new List<int>();
             foreach (var c in _plan.camps)
@@ -326,26 +436,170 @@ namespace ButcherHero.Playtest.Rpg
             _spawnerCd = new float[_spawners.Length];
             for (int i = 0; i < _spawnerCd.Length; i++) _spawnerCd[i] = 0.2f + i * 0.15f;
 
-            // hero xuất phát trong Vòng Hồi Máu
-            var heroRoot = new GameObject("Hero").transform;
-            heroRoot.SetParent(_world, false);
-            heroRoot.position = StartPos;
-            heroRoot.rotation = Quaternion.LookRotation(Vector3.forward);
-            _hero = new RpgHeroView { root = heroRoot };
-            _hero.body = RpgArt.BuildHeroModel(heroRoot, out _hero.weaponPivot, out _hero.blade, out _hero.anim);
-            if (_hero.body == null) _hero.body = RpgArt.BuildHero(heroRoot, out _hero.weaponPivot, out _hero.blade);
-            RefreshHeroLook();
-            _sim.HeroHp = _sim.Stats.maxHp;
-            _cam.transform.position = heroRoot.position + cameraOffset * cameraDistanceMult;
-            _cam.transform.LookAt(heroRoot.position + Vector3.up);
+            _nearCamp = -1;
+        }
+
+        /// <summary>Hero bước sang đảo khác (đã mở): dời gốc toạ độ, dựng đảo kề, đổi bãi quái.</summary>
+        private void SwitchZone(int id)
+        {
+            if (_boss != null) EndBoss(false);
+            double hp = _sim.HeroHp;
+            _sim.TravelTo(id);
+            _sim.HeroHp = Math.Min(hp, _sim.Stats.maxHp);
+            var delta = new Vector3(0, 0, ZoneGlobalZ(id)) - _origin;
+            _origin += delta;
+            foreach (var z in _zones.Values) z.root.position = ZonePos(z.id);
+            _hero.root.position -= delta;
+            _cam.transform.position -= delta;
+            foreach (var e in _enemies) if (e.root != null) Destroy(e.root.gameObject);
+            foreach (var pr in _projectiles) if (pr.t != null) Destroy(pr.t.gameObject);
+            foreach (var t in _telegraphs) if (t.disc != null) Destroy(t.disc.gameObject);
+            foreach (var pk in _pickups) if (pk.t != null) Destroy(pk.t.gameObject);
+            _enemies.Clear(); _projectiles.Clear(); _telegraphs.Clear(); _pickups.Clear(); _floats.Clear();
+            EnsureZones(id);
+            SetCurrentZone(id);
             Physics.SyncTransforms();
+            Banner($"Đảo {_sim.Island.island_id}: {_sim.Island.name}", 3f);
+            AnnounceIsland();
+        }
+
+        /// <summary>Đảo (đã dựng) chứa điểm p; 0 nếu đang ở trên cầu/ngoài biển.</summary>
+        private int ZoneAt(Vector3 p)
+        {
+            foreach (var z in _zones.Values)
+            {
+                var l = p - z.root.position;
+                if (new Vector2(l.x, l.z).magnitude < z.plan.radius - 0.5f) return z.id;
+            }
+            return 0;
+        }
+
+        /// <summary>Hero đi được tới p: trên mặt đảo hoặc trên cầu (không qua cổng đang khóa).</summary>
+        private bool Walkable(Vector3 p)
+        {
+            foreach (var z in _zones.Values)
+            {
+                var l = p - z.root.position;
+                if (new Vector2(l.x, l.z).magnitude < z.plan.radius - 1f) return true;
+                if (z.hasBridge && Mathf.Abs(l.x) < BridgeHalfWidth - 0.45f && l.z > z.bridgeStartZ && l.z < z.bridgeEndZ)
+                    return z.bridgeOpen || l.z < z.bridgeGateZ - 0.7f;
+            }
+            return false;
+        }
+
+        /// <summary>Cầu gỗ nối đảo này với đảo kế + cổng khóa ở giữa cầu.</summary>
+        private void BuildBridge(ZoneView z)
+        {
+            int next = z.id + 1;
+            if (next > _sim.MaxIsland) return;
+            float R = z.plan.radius, R2 = IslandProgression.Get(database, next).radius;
+            float D = ZoneGlobalZ(next) - ZoneGlobalZ(z.id);
+            z.hasBridge = true;
+            z.bridgeStartZ = R - 3f;
+            z.bridgeEndZ = D - (R2 - 3f);
+            z.bridgeGateZ = R + EdgePad + BridgeGap * 0.5f;
+            var root = new GameObject($"Bridge {z.id} -> {next}").transform;
+            root.SetParent(_world, false);
+            Color wood = new Color(0.55f, 0.36f, 0.2f), plank = new Color(0.45f, 0.28f, 0.15f), iron = new Color(0.22f, 0.22f, 0.26f);
+            float len = z.bridgeEndZ - z.bridgeStartZ, mid = (z.bridgeStartZ + z.bridgeEndZ) * 0.5f;
+            float waterA = R + 0.5f, waterB = D - R2 - 0.5f;
+            RpgArt.Prim(PrimitiveType.Cube, root, new Vector3(0, -0.14f, mid), new Vector3(BridgeHalfWidth * 2f, 0.3f, len), wood, "Deck");
+            for (float zz = waterA; zz < waterB; zz += 1.1f)
+                RpgArt.Prim(PrimitiveType.Cube, root, new Vector3(0, 0.02f, zz), new Vector3(BridgeHalfWidth * 2f + 0.25f, 0.05f, 0.2f), plank, "Plank");
+            foreach (float side in new[] { -1f, 1f })
+            {
+                float x = side * (BridgeHalfWidth + 0.1f);
+                RpgArt.Prim(PrimitiveType.Cube, root, new Vector3(x, 0.75f, (waterA + waterB) * 0.5f), new Vector3(0.16f, 0.12f, waterB - waterA), wood, "Rail");
+                for (float zz = waterA; zz <= waterB + 0.01f; zz += 2.5f)
+                {
+                    RpgArt.Prim(PrimitiveType.Cube, root, new Vector3(x, 0.38f, zz), new Vector3(0.2f, 0.8f, 0.2f), wood, "Post");
+                    RpgArt.Prim(PrimitiveType.Cylinder, root, new Vector3(x, -0.9f, zz), new Vector3(0.35f, 0.9f, 0.35f), plank, "Pile");
+                }
+            }
+            // cổng khóa giữa cầu: 2 cột + song sắt hạ xuống khi mở
+            var gate = new GameObject("Lock Gate").transform;
+            gate.SetParent(root, false);
+            gate.localPosition = new Vector3(0, 0, z.bridgeGateZ);
+            var pm = RpgModels.Available ? RpgModels.Toon(Color.white, 0.03f) : null;
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var pillar = new GameObject("Pillar").transform;
+                pillar.SetParent(gate, false);
+                pillar.localPosition = new Vector3(side * (BridgeHalfWidth + 0.55f), 0, 0);
+                if (pm == null || RpgModels.Spawn("p_pillar_decorated", pillar, 3.6f, pm) == null)
+                    RpgArt.Prim(PrimitiveType.Cube, pillar, new Vector3(0, 1.8f, 0), new Vector3(0.8f, 3.6f, 0.8f), Color.Lerp(_biome.groundEdge, Color.gray, 0.5f));
+                if (pm != null && RpgModels.Has("p_torch_lit"))
+                {
+                    var torch = new GameObject("Torch").transform;
+                    torch.SetParent(gate, false);
+                    torch.localPosition = new Vector3(side * (BridgeHalfWidth + 0.55f), 0, -0.9f);
+                    RpgModels.Spawn("p_torch_lit", torch, 1.5f, pm);
+                }
+            }
+            RpgArt.Prim(PrimitiveType.Cube, gate, new Vector3(0, 3.5f, 0), new Vector3(BridgeHalfWidth * 2f + 1.6f, 0.45f, 0.6f), Color.Lerp(_biome.groundEdge, Color.gray, 0.5f), "Lintel");
+            var bars = new GameObject("Bars").transform;
+            bars.SetParent(gate, false);
+            for (float x = -BridgeHalfWidth + 0.3f; x <= BridgeHalfWidth - 0.29f; x += 0.45f)
+                RpgArt.Prim(PrimitiveType.Cylinder, bars, new Vector3(x, 1.6f, 0), new Vector3(0.12f, 1.6f, 0.12f), iron, "Bar");
+            foreach (float y in new[] { 0.8f, 2.4f })
+                RpgArt.Prim(PrimitiveType.Cube, bars, new Vector3(0, y, 0), new Vector3(BridgeHalfWidth * 2f, 0.16f, 0.16f), iron, "Cross");
+            RpgArt.Prim(PrimitiveType.Cube, bars, new Vector3(0, 1.6f, -0.12f), new Vector3(0.7f, 0.7f, 0.12f), new Color(0.95f, 0.75f, 0.2f), "Lock");
+            z.bridgeBars = bars;
+            z.bridgeOpen = _sim.Save.unlockedIsland > z.id;
+            bars.localPosition = new Vector3(0, z.bridgeOpen ? -3.4f : 0f, 0);
+        }
+
+        /// <summary>Cổng khóa mở khi đã mở đảo kế: song sắt hạ dần xuống.</summary>
+        private void UpdateBridges(float dt)
+        {
+            foreach (var z in _zones.Values)
+            {
+                if (!z.hasBridge || z.bridgeBars == null) continue;
+                bool open = _sim.Save.unlockedIsland > z.id;
+                if (open && !z.bridgeOpen && z.id == _builtIsland)
+                    Banner($"Cổng sang đảo {z.id + 1} đã mở! Đi qua cầu phía bắc.", 4f);
+                z.bridgeOpen = open;
+                var lp = z.bridgeBars.localPosition;
+                lp.y = Mathf.MoveTowards(lp.y, open ? -3.4f : 0f, dt * 2.2f);
+                z.bridgeBars.localPosition = lp;
+            }
+        }
+
+        private void BuildSea()
+        {
+            _seaRenderer = null;
+            if (RpgModels.Available)
+            {
+                var sea = new GameObject("Sea");
+                sea.transform.SetParent(_root, false);
+                sea.transform.localPosition = new Vector3(0, -0.55f, 0);
+                sea.AddComponent<MeshFilter>().sharedMesh = RpgLook.BuildWaterMesh(320f, 200);
+                var sr = sea.AddComponent<MeshRenderer>();
+                sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                sr.receiveShadows = false;
+                _seaRenderer = sr;
+            }
+            else RpgArt.Prim(PrimitiveType.Cube, _root, new Vector3(0, -0.8f, 0), new Vector3(700f, 0.2f, 700f), RpgArt.Biome(_sim.Island.island_id).water, "Sea");
+        }
+
+        /// <summary>Màu nước theo đảo hiện tại + bọt sóng quanh cả 2 đảo kề.</summary>
+        private void UpdateSea()
+        {
+            if (_seaRenderer == null) return;
+            var m = RpgLook.WaterMaterial(_theme, IslandRadius, _builtIsland);
+            if (m == null) { _seaRenderer.sharedMaterial = RpgArt.Mat(_theme.deep); return; }
+            if (_zones.TryGetValue(_builtIsland - 1, out var prev)) m.SetVector("_IslB", new Vector4(prev.root.position.x, prev.root.position.z, prev.plan.radius, prev.id));
+            if (_zones.TryGetValue(_builtIsland + 1, out var next)) m.SetVector("_IslC", new Vector4(next.root.position.x, next.root.position.z, next.plan.radius, next.id));
+            var old = _seaRenderer.sharedMaterial;
+            _seaRenderer.sharedMaterial = m;
+            if (old != null && old.name == "Water") Destroy(old);
         }
 
         private void BuildGate(IslandEntry isl)
         {
             var gate = new GameObject("Boss Gate").transform;
             gate.SetParent(_world, false);
-            gate.position = GatePos;
+            gate.localPosition = V(_plan.gate);
             Color stone = Color.Lerp(_biome.groundEdge, Color.gray, 0.5f);
             if (RpgModels.Has("p_pillar_decorated"))
             {
@@ -392,7 +646,7 @@ namespace ButcherHero.Playtest.Rpg
         {
             var root = new GameObject("Regen Circle").transform;
             root.SetParent(_world, false);
-            root.position = StartPos;
+            root.localPosition = V(_plan.start);
             float d = _plan.regenRadius * 2f;
             RpgArt.Prim(PrimitiveType.Cylinder, root, new Vector3(0, 0.02f, 0), new Vector3(d + 0.5f, 0.02f, d + 0.5f), new Color(0.75f, 0.95f, 0.7f), "RegenRim");
             RpgArt.Prim(PrimitiveType.Cylinder, root, new Vector3(0, 0.03f, 0), new Vector3(d, 0.02f, d), new Color(0.25f, 0.75f, 0.45f), "RegenFloor");
@@ -421,7 +675,7 @@ namespace ButcherHero.Playtest.Rpg
         {
             var root = new GameObject($"Camp {c.index + 1} - {c.title}").transform;
             root.SetParent(_world, false);
-            root.position = V(c.center);
+            root.localPosition = V(c.center);
             if (!RpgModels.Available)
             {
                 RpgArt.Prim(PrimitiveType.Cylinder, root, new Vector3(0, 0.015f, 0), new Vector3(c.radius * 2f, 0.01f, c.radius * 2f), Color.Lerp(_biome.ground, _biome.groundEdge, 0.6f), "CampFloor");
@@ -508,6 +762,8 @@ namespace ButcherHero.Playtest.Rpg
             Color Paint(Vector3 p, Color baseCol)
             {
                 float d = _plan.PathDistance(p.x, p.z);
+                // lối ra cầu (bắc, sau cổng boss) và lối vào từ cầu (nam, trước vòng hồi máu)
+                if (p.z > _plan.gate.z || p.z < _plan.start.z) d = Mathf.Min(d, Mathf.Abs(p.x));
                 if (d < _plan.pathWidth * 0.5f) return Color.Lerp(dirt, baseCol, Mathf.Clamp01(d / (_plan.pathWidth * 0.5f)) * 0.35f);
                 foreach (var c in _plan.camps)
                 {
@@ -522,15 +778,6 @@ namespace ButcherHero.Playtest.Rpg
             gr.receiveShadows = true;
             gr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
-            var waterMat = RpgLook.WaterMaterial(_theme, IslandRadius, islandId);
-            var sea = new GameObject("Sea");
-            sea.transform.SetParent(_world, false);
-            sea.transform.localPosition = new Vector3(0, -0.55f, 0);
-            sea.AddComponent<MeshFilter>().sharedMesh = RpgLook.BuildWaterMesh(220f, 160);
-            var sr = sea.AddComponent<MeshRenderer>();
-            sr.sharedMaterial = waterMat != null ? waterMat : RpgArt.Mat(_theme.deep);
-            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            sr.receiveShadows = false;
         }
 
         private static Vector3 RandomOnIsland(System.Random rng, float minR, float maxR)
@@ -657,8 +904,7 @@ namespace ButcherHero.Playtest.Rpg
                 if (unlocked)
                 {
                     RefreshHeroLook();
-                    Banner($"ĐẢO MỚI: {database.islands.GetIsland(_sim.Save.unlockedIsland)?.name}!", 4f);
-                    if (_sim.Save.autoAdvance) _pendingTravelTimer = 3f;
+                    Banner($"ĐẢO MỚI: {database.islands.GetIsland(_sim.Save.unlockedIsland)?.name}! Cổng trên cầu phía bắc đã mở.", 4f);
                 }
             }
             else
@@ -691,11 +937,7 @@ namespace ButcherHero.Playtest.Rpg
 
             if (_builtIsland != _sim.Save.currentIsland) BuildIsland();
             if (editorFreeze) return;
-            if (_pendingTravelTimer > 0f)
-            {
-                _pendingTravelTimer -= dt;
-                if (_pendingTravelTimer <= 0f) TravelTo(_sim.Save.unlockedIsland);
-            }
+            UpdateBridges(dt);
 
             var st = _sim.Stats;
             Vector2 input = ReadMoveInput();
@@ -731,8 +973,17 @@ namespace ButcherHero.Playtest.Rpg
                     move = Vector3.ClampMagnitude(move, 1f);
                     var p = _hero.root.position + move * speed * dt;
                     p = RpgCollision.Resolve(p, HeroBodyRadius, 1.7f);
-                    if (p.magnitude > IslandRadius - 1f) p = p.normalized * (IslandRadius - 1f);
+                    var from = _hero.root.position;
+                    if (!Walkable(p))
+                    {
+                        // trượt dọc mép đảo / thành cầu / cổng khóa
+                        var px = new Vector3(p.x, p.y, from.z);
+                        var pz = new Vector3(from.x, p.y, p.z);
+                        p = Walkable(px) ? px : Walkable(pz) ? pz : from;
+                    }
                     _hero.root.position = p;
+                    int zone = ZoneAt(p);
+                    if (zone > 0 && zone != _builtIsland && zone <= _sim.Save.unlockedIsland) SwitchZone(zone);
                     _hero.root.rotation = Quaternion.Slerp(_hero.root.rotation, Quaternion.LookRotation(move), dt * 14f);
                 }
 

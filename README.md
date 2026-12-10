@@ -15,6 +15,13 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 ### Bản 3D góc nhìn từ trên (`Scripts/Runtime/Rpg/`)
 - Điều khiển: WASD/phím mũi tên, hoặc kéo joystick ở nửa dưới bên trái màn hình (chuột/cảm ứng). Lăn chuột để zoom. Hero chỉ di chuyển theo người chơi; khi quái vào tầm thì tự vung vũ khí.
 - Đảo: 17 đảo low-poly có vách tầng đất, nước toon (nông/sâu, vòng bọt, lấp lánh), cây cỏ lắc theo gió, trang trí riêng mỗi đảo. Rương ẩn (model có nắp mở) đúng số `hidden_chests`, mở được +3 Keys (lưu theo save).
+- **Thế giới liền mạch:** 17 đảo xếp thành 1 chuỗi theo hướng bắc, nối nhau bằng cầu gỗ.
+  - Cầu bắt đầu ngay sau Cổng Boss của đảo N và dẫn tới Vòng Hồi Máu của đảo N+1.
+  - Giữa cầu có **cổng khóa** (song sắt + biển "[KHÓA] Đảo N+1"). Cổng mở khi hạ Gate Boss đảo N, đúng tiến trình `unlockedIsland` của master sheet.
+  - Biển khóa hiện tiến độ: số bãi quái đã dọn, Boss đã sẵn sàng chưa.
+  - Thắng Boss không còn dịch chuyển: song sắt hạ xuống, hero tự đi qua cầu sang đảo mới. Đi ngược về đảo cũ để farm cũng được.
+  - Đang đứng ở đảo nào thì bãi quái, Boss, ánh sáng, nước, HUD theo đảo đó. Game chỉ dựng đảo hiện tại + 2 đảo kề.
+  - Bảng Bản đồ vẫn dịch chuyển nhanh tới đảo đã mở.
 - Map mỗi đảo (`IslandProgression.cs`, dùng chung cho game 3D, bản idle và bot):
   - Xuất phát ở **Vòng Hồi Máu** phía nam: đứng trong vòng hồi 12% máu/giây, quái không vào được.
   - Một **đường mòn** uốn lượn dẫn lên phía bắc. Dọc đường là **3–6 bãi quái** xếp theo độ khó (số bãi = 3 + đảo/5).
@@ -45,9 +52,11 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
      - W kéo, E xoay, R scale.
      - Delete xoá, Ctrl+D nhân bản.
      - Rương ẩn kéo được nhưng không xoá được.
+     - Trong tool: nhập số **Vị trí / Xoay / Scale theo cả 3 trục X Y Z**. Có nút xoay ±bước, lật 180° cho từng trục, scale đều hoặc riêng từng trục, đặt lại xoay/scale, đặt sát đất. Chọn nhiều vật thì nút xoay áp cho tất cả.
   3. Thêm vật mới: chọn id trong danh sách, chỉnh chiều cao, rồi bấm "Thêm … vào giữa Scene view".
   4. Scene hiện đường mòn (vàng), bãi quái (đỏ), cổng boss (tím), vòng hồi máu (xanh). Vật chắn đường hoặc bãi có khung đỏ.
   5. Bấm **Lưu bố cục đảo N** để ghi `Assets/ButcherHeroPlaytest/Resources/ButcherHero/MapLayouts/Island_N.asset`.
+  - Ô "Sang đảo" mở được cả đảo chưa mở khóa (chỉ trong phiên Play đang sửa, không ghi save).
   - Đảo có file bố cục sẽ dùng bố cục đó thay cho cây/đá/đạo cụ quanh bãi rải ngẫu nhiên.
   - Bấm "Xoá bố cục đã lưu" để quay về bố cục ngẫu nhiên.
   - Ô "Sang đảo" và các nút ◀ ▶ đổi đảo để sửa.

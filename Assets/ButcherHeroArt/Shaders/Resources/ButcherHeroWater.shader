@@ -8,6 +8,8 @@ Shader "ButcherHero/Water"
         _Shallow ("Shallow", Color) = (0.122, 0.541, 0.549, 1)
         _Foam ("Foam", Color) = (0.85, 0.97, 0.97, 1)
         _IslandRadius ("Island Radius", Float) = 30
+        _IslB ("Neighbor Island B", Vector) = (0,0,0,0)
+        _IslC ("Neighbor Island C", Vector) = (0,0,0,0)
         _ShoreWidth ("Shallow Width", Float) = 9
         _WaveHeight ("Wave Height", Float) = 0.12
         _Seed ("Seed", Float) = 0
@@ -28,16 +30,40 @@ Shader "ButcherHero/Water"
             fixed4 _Deep, _Shallow, _Foam;
             float _BH_LookSet, _BH_Exposure, _BH_Sparkle;
             float _IslandRadius, _ShoreWidth, _WaveHeight, _Seed;
+            // đảo kề (chuỗi đảo nối cầu): xy = tâm (x, z), z = bán kính, w = seed; z = 0 là không có
+            float4 _IslB, _IslC;
 
             struct appdata { float4 vertex : POSITION; };
             struct v2f { float4 pos : SV_POSITION; float3 wp : TEXCOORD0; UNITY_FOG_COORDS(1) };
 
             float hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
-            float edgeR(float ang)
+            float edgeR(float ang, float radius, float seed)
             {
                 // khớp gần đúng với RpgLook.EdgeRadius (viền đảo lồi lõm)
-                return _IslandRadius + 0.6 + 1.2 + 0.9 * sin(ang * 3.0 + _Seed) + 0.5 * sin(ang * 7.0 + _Seed * 1.7);
+                return radius + 0.6 + 1.2 + 0.9 * sin(ang * 3.0 + seed) + 0.5 * sin(ang * 7.0 + seed * 1.7);
+            }
+
+            // khoảng cách ra biển tính từ bờ đảo gần nhất (đảo hiện tại ở gốc + tối đa 2 đảo kề)
+            float shoreDist(float2 p, out float ang)
+            {
+                ang = atan2(p.y, p.x);
+                float d = length(p) - edgeR(ang, _IslandRadius, _Seed);
+                if (_IslB.z > 0)
+                {
+                    float2 q = p - _IslB.xy;
+                    float a = atan2(q.y, q.x);
+                    float db = length(q) - edgeR(a, _IslB.z, _IslB.w);
+                    if (db < d) { d = db; ang = a; }
+                }
+                if (_IslC.z > 0)
+                {
+                    float2 q = p - _IslC.xy;
+                    float a = atan2(q.y, q.x);
+                    float dc = length(q) - edgeR(a, _IslC.z, _IslC.w);
+                    if (dc < d) { d = dc; ang = a; }
+                }
+                return d;
             }
 
             v2f vert(appdata v)
@@ -55,9 +81,8 @@ Shader "ButcherHero/Water"
             fixed4 frag(v2f i) : SV_Target
             {
                 float t = _Time.y;
-                float r = length(i.wp.xz);
-                float ang = atan2(i.wp.z, i.wp.x);
-                float d = r - edgeR(ang);                       // khoảng cách ra biển tính từ bờ
+                float ang;
+                float d = shoreDist(i.wp.xz, ang);              // khoảng cách ra biển tính từ bờ
                 float sh = saturate(1.0 - d / _ShoreWidth);
                 float3 col = lerp(_Deep.rgb, _Shallow.rgb, sh * sh);
 

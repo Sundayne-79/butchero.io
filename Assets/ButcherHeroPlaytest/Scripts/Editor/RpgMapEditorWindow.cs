@@ -48,7 +48,7 @@ namespace ButcherHero.Playtest.EditorTools
             _scroll = EditorGUILayout.BeginScrollView(_scroll);
             EditorGUILayout.HelpBox(
                 "1. Bấm Play.\n2. Bật \"Dừng gameplay\" (quái đứng yên, không ghi save).\n" +
-                "3. Trong Scene: click chọn vật, W kéo, E xoay, R scale, Delete xoá, Ctrl+D nhân bản. Thêm vật mới bằng danh sách bên dưới.\n" +
+                "3. Trong Scene: click chọn vật, W kéo, E xoay, R scale, Delete xoá, Ctrl+D nhân bản. Ô bên dưới chỉnh số chính xác vị trí / xoay / scale theo cả 3 trục X Y Z.\n" +
                 "4. Bấm \"Lưu bố cục\". Thoát Play thì Scene mất thay đổi chưa lưu, file bố cục vẫn còn.", MessageType.Info);
 
             var game = Game;
@@ -122,20 +122,73 @@ namespace ButcherHero.Playtest.EditorTools
             _height = EditorGUILayout.Slider("Chiều cao (m)", _height, 0.1f, 8f);
             if (GUILayout.Button($"Thêm \"{_model}\" vào giữa Scene view", GUILayout.Height(24))) AddModel(game);
 
-            var sel = Selection.activeGameObject != null ? Selection.activeGameObject.GetComponentInParent<RpgPlaced>() : null;
-            if (sel != null)
+            var sels = Selection.gameObjects.Select(g => g.GetComponentInParent<RpgPlaced>()).Where(p => p != null).Distinct().ToList();
+            if (sels.Count > 0) DrawSelection(sels);
+            EditorGUILayout.EndScrollView();
+        }
+
+        private bool _uniform = true;
+        private float _step = 15f;
+
+        /// <summary>Chỉnh vị trí / xoay / scale theo đủ 3 trục X Y Z cho vật đang chọn.</summary>
+        private void DrawSelection(List<RpgPlaced> sels)
+        {
+            var sel = sels[0];
+            var t = sel.transform;
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField(sels.Count == 1 ? $"Đang chọn: {sel.model} ({sel.group})" : $"Đang chọn {sels.Count} vật (sửa theo vật đầu: {sel.model})", EditorStyles.boldLabel);
+
+            EditorGUI.BeginChangeCheck();
+            var pos = EditorGUILayout.Vector3Field("Vị trí (X Y Z)", t.localPosition);
+            var rot = EditorGUILayout.Vector3Field("Xoay (X Y Z, độ)", t.localEulerAngles);
+            var scl = t.localScale;
+            using (new EditorGUI.DisabledScope(sel.group == RpgPlaced.GroupChest))
             {
-                EditorGUILayout.Space();
-                EditorGUILayout.LabelField($"Đang chọn: {sel.model} ({sel.group})", EditorStyles.boldLabel);
+                _uniform = EditorGUILayout.ToggleLeft("Scale đều 3 trục", _uniform);
+                if (_uniform)
+                {
+                    float u = EditorGUILayout.Slider("Scale", scl.y, 0.05f, 6f);
+                    if (!Mathf.Approximately(u, scl.y)) scl = Vector3.one * u;
+                }
+                else scl = EditorGUILayout.Vector3Field("Scale (X Y Z)", scl);
+            }
+            if (EditorGUI.EndChangeCheck())
+            {
+                Undo.RecordObject(t, "Sửa vật");
+                t.localPosition = pos;
+                t.localEulerAngles = rot;
+                if (sel.group != RpgPlaced.GroupChest) t.localScale = scl;
+            }
+
+            _step = EditorGUILayout.Slider("Bước xoay (độ)", _step, 1f, 90f);
+            foreach (var axis in new[] { Vector3.right, Vector3.up, Vector3.forward })
+            {
+                string n = axis == Vector3.right ? "X" : axis == Vector3.up ? "Y" : "Z";
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    if (GUILayout.Button("Xoay 45°")) { Undo.RecordObject(sel.transform, "Xoay"); sel.transform.Rotate(0, 45f, 0, Space.World); }
-                    if (GUILayout.Button("Đặt sát đất")) { Undo.RecordObject(sel.transform, "Đặt sát đất"); var p = sel.transform.position; p.y = 0; sel.transform.position = p; }
-                    using (new EditorGUI.DisabledScope(sel.group == RpgPlaced.GroupChest))
-                        if (GUILayout.Button("Xoá")) Undo.DestroyObjectImmediate(sel.gameObject);
+                    EditorGUILayout.LabelField($"Xoay trục {n}", GUILayout.Width(80));
+                    if (GUILayout.Button($"-{_step:0}°")) RotateAll(sels, axis, -_step);
+                    if (GUILayout.Button($"+{_step:0}°")) RotateAll(sels, axis, _step);
+                    if (GUILayout.Button("Lật 180°")) RotateAll(sels, axis, 180f);
                 }
             }
-            EditorGUILayout.EndScrollView();
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("Đặt lại xoay")) foreach (var p in sels) { Undo.RecordObject(p.transform, "Đặt lại xoay"); p.transform.localRotation = Quaternion.identity; }
+                if (GUILayout.Button("Đặt lại scale")) foreach (var p in sels) if (p.group != RpgPlaced.GroupChest) { Undo.RecordObject(p.transform, "Đặt lại scale"); p.transform.localScale = Vector3.one; }
+                if (GUILayout.Button("Đặt sát đất")) foreach (var p in sels) { Undo.RecordObject(p.transform, "Đặt sát đất"); var w = p.transform.position; w.y = 0; p.transform.position = w; }
+            }
+            using (new EditorGUI.DisabledScope(sels.Any(p => p.group == RpgPlaced.GroupChest)))
+                if (GUILayout.Button(sels.Count == 1 ? "Xoá vật" : $"Xoá {sels.Count} vật")) foreach (var p in sels) Undo.DestroyObjectImmediate(p.gameObject);
+        }
+
+        private static void RotateAll(List<RpgPlaced> sels, Vector3 localAxis, float deg)
+        {
+            foreach (var p in sels)
+            {
+                Undo.RecordObject(p.transform, "Xoay");
+                p.transform.localRotation = p.transform.localRotation * Quaternion.AngleAxis(deg, localAxis);
+            }
         }
 
         private static bool IsBlocking(RpgGame game, Vector3 pos)
@@ -193,9 +246,7 @@ namespace ButcherHero.Playtest.EditorTools
                     if (p.chestIndex >= 0 && !chests.ContainsKey(p.chestIndex)) chests[p.chestIndex] = game.World.InverseTransformPoint(p.transform.position);
                     continue;
                 }
-                var d = p.ToData(game.World);
-                d.position.y = Mathf.Max(0f, d.position.y);
-                asset.objects.Add(d);
+                asset.objects.Add(p.ToData(game.World));
             }
             asset.chestSpots = chests.Values.ToList();
             if (created) AssetDatabase.CreateAsset(asset, path);

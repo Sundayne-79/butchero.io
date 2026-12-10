@@ -18,6 +18,8 @@ namespace ButcherHero.Playtest.Rpg
         [Tooltip("Chỉ dùng cho rương ẩn: thứ tự rương trên đảo.")]
         public int chestIndex = -1;
 
+        private static float Clamp(float v) => Mathf.Sign(v == 0f ? 1f : v) * Mathf.Max(0.02f, Mathf.Abs(v));
+
         public RpgPlacedData ToData(Transform world)
         {
             var t = transform;
@@ -26,9 +28,11 @@ namespace ButcherHero.Playtest.Rpg
                 model = model,
                 group = group,
                 position = world != null ? world.InverseTransformPoint(t.position) : t.position,
-                rotationY = t.eulerAngles.y,
+                rotationY = t.localEulerAngles.y,
+                euler = t.localEulerAngles,
                 height = height,
-                scale = Mathf.Max(0.05f, t.localScale.y),
+                scale = 1f,
+                axisScale = new Vector3(Clamp(t.localScale.x), Clamp(t.localScale.y), Clamp(t.localScale.z)),
                 wind = wind,
             };
         }
