@@ -201,29 +201,30 @@ internal static class Program
                     seen[a, b] = true; q.Enqueue((a, b));
                 }
             }
-            reached.Remove(-1); reached.Remove(WorldMap.Plaza);
+            reached.Remove(-1);
             Console.WriteLine($"  Đi bộ (mở {unlocked} vùng): tới được {reached.Count} vùng [{string.Join(",", reached.OrderBy(x => x))}]");
             if (unlocked == world.count && reached.Count != world.count) { Console.WriteLine("[FAIL] Có vùng không đi tới được qua cổng"); _failures++; }
             if (unlocked == 1 && reached.Count != 1) { Console.WriteLine("[FAIL] Lọt khỏi vùng 1 khi cổng còn khóa"); _failures++; }
         }
         // số vùng phải đi qua giữa 2 vùng đã mở, ở mọi giai đoạn mở khóa
-        int worst = 0; string worstTxt = "";
+        int worst = 0, worstAll = 0; string worstTxt = "";
         for (int u = 1; u <= world.count; u++)
             for (int a = 1; a <= u; a++)
                 for (int b = a + 1; b <= u; b++)
                 {
                     int h = world.RegionsBetween(a, b, u);
                     if (h < 0) { Console.WriteLine($"[FAIL] Mở {u} vùng: vùng {a} không tới được vùng {b}"); _failures++; continue; }
+                    worstAll = Math.Max(worstAll, world.RegionsBetweenAll(a, b, u));
                     if (h > worst) { worst = h; worstTxt = $"{a} -> {b} khi mở {u} vùng: {string.Join(" -> ", world.Route(a, b, u))}"; }
                 }
-        Console.WriteLine($"  Đi qua nhiều nhất {worst} vùng ở giữa ({worstTxt})");
+        Console.WriteLine($"  Đi qua nhiều nhất {worst} vùng ở giữa, không tính vùng {WorldMap.Hub} ({worstTxt}); tính cả vùng {WorldMap.Hub}: {worstAll}");
         if (worst > WorldMap.MaxBetween) { Console.WriteLine($"[FAIL] Có cặp vùng phải đi qua hơn {WorldMap.MaxBetween} vùng"); _failures++; }
-        Console.WriteLine($"  Quảng trường: bán kính {world.Weight(WorldMap.Plaza):0.#} m. Bán kính khu chơi: vùng 1 {IslandProgression.Radius(1):0.#} m -> vùng {world.count} {IslandProgression.Radius(world.count):0.#} m");
+        Console.WriteLine($"  Vùng {WorldMap.Hub} (giữa): trọng số ô {world.Weight(WorldMap.Hub):0.#} m. Bán kính khu chơi: vùng 1 {IslandProgression.Radius(1):0.#} m -> vùng {world.count} {IslandProgression.Radius(world.count):0.#} m");
         foreach (var k in world.pos.Keys.OrderBy(k => k))
         {
             var ext = world.CellExtent(k, 72, 2f);
             double area = ext.Sum(e => 0.5 * e * e * 2 * Math.PI / ext.Length);
-            Console.WriteLine($"    {(k == 0 ? "Quảng trường" : "Vùng " + k),-13} diện tích ~{area / 1000:0.0}k m², cổng: {string.Join(" ", world.LinksOf(k).Select(l => l.Other(k)).OrderBy(x => x))}");
+            Console.WriteLine($"    {("Vùng " + k),-13} diện tích ~{area / 1000:0.0}k m², cổng: {string.Join(" ", world.LinksOf(k).Select(l => l.Other(k)).OrderBy(x => x))}");
         }
         Console.WriteLine("  Vùng giáp nhau: " + string.Join(" ", world.pos.Keys.Select(k => $"{k}:[{string.Join(",", world.AdjacentOf(k))}]")));
         foreach (var a in world.pos.Keys)
@@ -290,9 +291,9 @@ internal static class Program
                 island = isl.island_id, name = isl.name, plan.radius, plan.regenRadius, plan.pathWidth,
                 start = new[] { plan.start.x, plan.start.z }, gate = new[] { plan.gate.x, plan.gate.z },
                 path = plan.path.Select(q => new[] { q.x, q.z }), spurs = plan.spurs.Select(sp => sp.Select(q => new[] { q.x, q.z })),
-                plaza = world.HasPlaza ? new[] { world.pos[0].x, world.pos[0].z, world.Weight(0) } : null,
+                plaza = (float[])null,
                 world = new[] { world.pos[isl.island_id].x, world.pos[isl.island_id].z }, landPad = WorldMap.LandPad, weight = world.Weight(isl.island_id), ring = world.ring,
-                links = world.LinksOf(isl.island_id).Where(l => l.a == isl.island_id || l.a == WorldMap.Plaza).Select(l => new { to = l.Other(isl.island_id), l.shortcut, l.loop }),
+                links = world.LinksOf(isl.island_id).Where(l => l.a == isl.island_id).Select(l => new { to = l.Other(isl.island_id), l.shortcut, l.loop }),
                 chests = plan.chestSpots.Select(q => new[] { q.x, q.z }),
                 guides = guides.Select(q => new[] { q.x, q.z }),
                 camps = plan.camps.Select(c => new { c.title, mob = c.mob.name, role = c.mob.role.ToString(), c.quota, c.radius, center = new[] { c.center.x, c.center.z } })

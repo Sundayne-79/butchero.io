@@ -18,14 +18,14 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 - **Lục địa nhiều vùng môi trường** (`WorldMap` trong `IslandProgression.cs`, mesh ở `Rpg/RpgContinent.cs`):
   - 1 vùng đất liền rộng, chia thành 17 vùng biome. Không còn đảo nổi riêng lẻ và cầu qua biển. Biển chỉ còn ở rìa ngoài lục địa.
   - Ranh giới vùng: điểm thuộc vùng k khi `|p - tâm_k| - R_k` nhỏ nhất (Voronoi có trọng số). Phần lõi bên trong vòng cũng là đất liền.
-  - **Công thức xếp map** (học cấu trúc thể loại từ ảnh map mẫu: biome là khối đất ngăn bởi kênh nước, nối ở eo đất có cổng, giữa có khu trung tâm; không chép tên/nội dung):
-    1. **Quảng trường trung tâm** (vùng 0): không có quái, sân lát đá, cột mốc cao, vòng hồi máu; có cổng sang 6 vùng vành trong.
-    2. **Vành trong** = vùng 1–6, nhỏ (vùng đầu game), ôm quanh quảng trường. Đi từ vùng này sang vùng kia qua quảng trường. Cổng quảng trường -> vùng k mở khi hạ Gate Boss vùng k-1.
-    3. **Vành ngoài** = vùng 7–17, to dần, ôm quanh vành trong. Đường chính đi thẳng 6 -> 7 -> ... -> 17 qua cổng sau Cổng Boss. Mỗi vùng vành ngoài có thêm cổng tắt vào vùng vành trong gần nhất. Vùng 17 khép vành về vùng 7.
-    4. **Quãng đường**: giữa 2 vùng đã mở bất kỳ chỉ đi qua **tối đa 2 vùng** (ngoài -> trong -> quảng trường -> trong -> ngoài), ở mọi giai đoạn mở khóa. Quảng trường không tính là vùng.
-    5. **Độ to tăng dần**: bán kính khu chơi `24 + 1.1 × vùng` (vùng 1: 25 m, vùng 17: 43 m). Diện tích đất: vùng 1 ~3.4k m² -> vùng 17 ~8.5k m².
+  - **Công thức xếp map** (học cấu trúc thể loại từ ảnh map mẫu: biome là khối đất ngăn bởi kênh nước, nối ở eo đất có cổng, biome đầu nằm giữa; không chép tên/nội dung):
+    1. **Vùng 1 ở giữa** (biome xuất phát, có quái như mọi vùng): ngã tư của bản đồ, có cổng sang 6 vùng vành trong. Không còn quảng trường riêng.
+    2. **Vành trong** = vùng 2–7, ôm quanh vùng 1. Đi từ vùng này sang vùng kia qua vùng 1. Cổng vùng 1 -> vùng k mở khi hạ Gate Boss vùng k-1.
+    3. **Vành ngoài** = vùng 8–17, to dần, ôm quanh vành trong. Đường chính đi thẳng 7 -> 8 -> ... -> 17 qua cổng sau Cổng Boss. Mỗi vùng vành ngoài có thêm cổng tắt vào vùng vành trong gần nhất. Vùng 17 khép vành về vùng 8.
+    4. **Quãng đường**: giữa 2 vùng đã mở bất kỳ chỉ đi qua **tối đa 2 vùng** không tính vùng 1 (ngoài -> trong -> vùng 1 -> trong -> ngoài), ở mọi giai đoạn mở khóa. Tính cả vùng 1 thì tối đa 3.
+    5. **Độ to tăng dần**: bán kính khu chơi `24 + 1.1 × vùng` (vùng 1: 25 m, vùng 17: 43 m). Diện tích đất: vùng 1 ~3.3k m² -> vùng 17 ~8.7k m², tăng đều theo số vùng.
     6. **Ranh giới là kênh nước** rộng ~5 m. Chỉ ở cổng có eo đất ~10 m để đi qua.
-    - Vị trí tính tự động (`WorldMap.Build`): đặt quảng trường và 2 vành theo tổng dây cung, nắn bằng lò xo, nới quảng trường dần tới khi mọi cổng nằm đúng ranh giới chung của 2 vùng. Cùng số vùng luôn ra cùng bản đồ.
+    - Vị trí tính tự động (`WorldMap.Build`): đặt vùng 1 ở giữa và 2 vành theo tổng dây cung, nắn bằng lò xo, nới ô vùng 1 dần tới khi mọi cổng nằm đúng ranh giới chung của 2 vùng. Cùng số vùng luôn ra cùng bản đồ.
   - Mỗi **cổng** có cột, đuốc, song sắt và biển "[KHÓA]". Cổng chính mở khi hạ Gate Boss vùng N, đúng `unlockedIsland` của master sheet. Cổng tắt mở khi đã tới vùng xa hơn.
   - Mặt đất: lưới chung toàn lục địa (ghép mép khít giữa các vùng). Màu đất pha dần sang biome bên kia trong dải 7 m quanh ranh giới. Gần biển chuyển cát rồi dốc xuống nước.
   - Mỗi biome có **hoa văn địa hình riêng**: hoa đồng cỏ, vân đá hẻm núi, hồ băng nứt, gợn đụn cát, bãi cát nhiệt đới, chấm bi kẹo, đốm bào tử, khe dung nham, vũng nước tàu ma, ô mộ, gạch tàn tích, tấm thép, sân đá cuội, vết nứt máu, rêu phát sáng, gạch đỏ ma cà rồng.
@@ -33,7 +33,7 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
     1. Hàng vật to (đá/cụm cây/tường đổ theo biome, có collider) 2 bên đường mòn và lối ra cổng, cách mép đường 2.6–4 m, mỗi 6 m một cụm.
     2. Nhịp **2–3 cụm rồi 1 khoảng hở**: đường đọc rõ mà vẫn có chỗ lách ra khám phá/tìm rương.
     3. Chừa trống: bãi quái (sân đánh rộng), vòng hồi máu, Cổng Boss, rương ẩn. Thêm vài cụm thưa dọc bờ kênh/biển để đóng khung vùng.
-    4. Vật nhỏ chỉ để điểm nhấn: ~4 vật / 1000 m² (trước 14), không đặt sát đường. Cỏ/hoa giảm còn ~55%. Quảng trường ~5 vật / 1000 m².
+    4. Vật nhỏ chỉ để điểm nhấn: ~4 vật / 1000 m² (trước 14), không đặt sát đường. Cỏ/hoa giảm còn ~55%.
     5. Harness kiểm: vật chắn không bịt đường tới bãi quái, Cổng Boss và các cổng (loang lưới 0.7 m).
   - Mỗi vùng giữ trang trí, quái và khắc chế riêng (xem phần quái và khắc chế bên dưới). Vào vùng mới hiện banner tên, môi trường, Yếu/Kháng.
   - Game dựng vùng đang đứng + các vùng giáp nó khi hero tới gần ranh giới (< 45 m, mỗi 0.4 s dựng tối đa 1 vùng), huỷ vùng đã xa (> 65 m). Sang vùng khác (vào sâu 3 m qua cổng) thì dời gốc toạ độ.

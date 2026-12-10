@@ -555,7 +555,7 @@ namespace ButcherHero.Playtest.Rpg
             foreach (var kv in w.pos)
             {
                 var m = M(kv.Value);
-                float rad = (kv.Key == WorldMap.Plaza ? w.Weight(kv.Key) : IslandProgression.Radius(kv.Key)) * k;
+                float rad = w.Weight(kv.Key) * k;
                 bool un = kv.Key <= unlocked, here = kv.Key == _sim.Save.currentIsland;
                 GUI.color = un ? RpgArt.Biome(kv.Key).ground : new Color(0.3f, 0.33f, 0.35f);
                 GUI.DrawTexture(new Rect(m.x - rad, m.y - rad, rad * 2, rad * 2), _circle);
@@ -567,7 +567,7 @@ namespace ButcherHero.Playtest.Rpg
                 GUI.color = Color.white;
                 var al = _small.alignment;
                 _small.alignment = TextAnchor.MiddleCenter;
-                GUI.Label(new Rect(m.x - 40, m.y - (here ? 26 : 12), 80, 24), kv.Key == WorldMap.Plaza ? "<b>TT</b>" : $"<b>{kv.Key}</b>", _small);
+                GUI.Label(new Rect(m.x - 40, m.y - (here ? 26 : 12), 80, 24), $"<b>{kv.Key}</b>", _small);
                 _small.alignment = al;
             }
             GUI.color = old;

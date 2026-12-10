@@ -71,7 +71,7 @@ BIOME = ["#6DBE45", "#C9955B", "#E8F3FA", "#E3C27A", "#9ED36A", "#F6B6D2", "#E9D
 
 
 def world(src, dst):
-    """Lục địa: vùng biome (Voronoi có trọng số như WorldMap), quảng trường giữa, kênh nước ở ranh giới, eo đất ở cổng."""
+    """Lục địa: vùng biome (Voronoi có trọng số như WorldMap), vùng 1 ở giữa, kênh nước ở ranh giới, eo đất ở cổng."""
     import numpy as np
     data = json.load(open(src, encoding="utf-8"))
     pad = data[0].get("landPad", 12)
@@ -158,7 +158,7 @@ def world(src, dst):
         Dd = np.linalg.norm(B - A)
         u = (Dd + wt[a] - wt[b]) / 2
         g = A + (B - A) / Dd * u
-        main = b == a + 1 or (a == 0)
+        main = b == a + 1 or a == 1
         col = (255, 230, 80) if main else (255, 120, 220)
         x, y = P(*g)
         d.rectangle([x - 7, y - 7, x + 7, y + 7], fill=col, outline=(0, 0, 0))
