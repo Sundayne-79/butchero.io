@@ -301,35 +301,132 @@ namespace ButcherHero.Playtest.Rpg
             Shadow(new Rect(r.x + 10, r.y + 62, r.width - 20, 26), CounterLine(_boss.counter), _small, TextAnchor.MiddleCenter);
         }
 
+        // minimap realtime: tâm là hero, bán kính = tầm nhìn của camera (chỉ hiện khung đang thấy), xoay theo hướng camera
+        private const int MiniRes = 64;
+        private Texture2D _miniTex;
+        private float _miniNext, _miniRadius = 20f;
+        private Vector3 _miniFwd = Vector3.forward, _miniRight = Vector3.right;
+
+        /// <summary>Bán kính mặt đất camera đang thấy quanh hero (giao 4 mép khung hình với mặt đất y = 0).</summary>
+        private float CameraGroundRadius()
+        {
+            if (_cam == null || _hero == null) return 20f;
+            var hero = Flat(_hero.root.position);
+            float best = 0f;
+            var ground = new Plane(Vector3.up, Vector3.zero);
+            foreach (var v in new[] { new Vector3(0.5f, 1f), new Vector3(0.5f, 0f), new Vector3(0f, 0.5f), new Vector3(1f, 0.5f) })
+            {
+                var ray = _cam.ViewportPointToRay(v);
+                if (!ground.Raycast(ray, out float t)) continue;
+                best = Mathf.Max(best, Vector3.Distance(Flat(ray.GetPoint(t)), hero));
+            }
+            return Mathf.Clamp(best > 0f ? best : 20f, 10f, 60f);
+        }
+
+        /// <summary>Vẽ lại nền minimap: màu biome từng vùng (vùng chưa mở tối đi), nước ở kênh và biển.</summary>
+        private void RefreshMiniTexture()
+        {
+            if (_miniTex == null)
+            {
+                _miniTex = new Texture2D(MiniRes, MiniRes, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            }
+            var w = WorldGraph;
+            var hero = Flat(_hero.root.position);
+            int unlocked = _sim.Save.unlockedIsland;
+            var water = _biome.water * 0.85f; water.a = 1f;
+            var px = new Color32[MiniRes * MiniRes];
+            float half = MiniRes * 0.5f;
+            for (int j = 0; j < MiniRes; j++)
+                for (int i = 0; i < MiniRes; i++)
+                {
+                    float u = (i + 0.5f - half) / half, v = (j + 0.5f - half) / half;
+                    float d2 = u * u + v * v;
+                    if (d2 > 1f) { px[j * MiniRes + i] = new Color32(0, 0, 0, 0); continue; }
+                    var p = hero + (_miniRight * u + _miniFwd * v) * _miniRadius;
+                    var g = Global(p);
+                    Color c;
+                    if (w.LandMetric(g.x, g.z) > 0f) c = water;
+                    else
+                    {
+                        int k = w.RegionAt(g.x, g.z);
+                        c = RpgArt.Biome(k).ground;
+                        if (k > unlocked) c = Color.Lerp(c, new Color(0.25f, 0.27f, 0.3f), 0.6f);
+                    }
+                    c.a = d2 > 0.92f ? (1f - d2) / 0.08f : 1f;   // mép tròn mềm
+                    px[j * MiniRes + i] = c;
+                }
+            _miniTex.SetPixels32(px);
+            _miniTex.Apply(false);
+        }
+
         private void DrawMinimap(Rect r)
         {
             var old = GUI.color;
             GUI.color = new Color(0, 0, 0, 0.5f);
             GUI.DrawTexture(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), _circle);
-            GUI.color = _biome.ground;
-            GUI.DrawTexture(r, _circle);
-            Vector2 Map(Vector3 p) => new Vector2(r.center.x + p.x / IslandRadius * r.width * 0.5f, r.center.y - p.z / IslandRadius * r.height * 0.5f);
+            if (_hero == null) { GUI.color = old; return; }
+            if (Time.unscaledTime >= _miniNext)
+            {
+                _miniNext = Time.unscaledTime + 0.15f;
+                _miniRadius = CameraGroundRadius();
+                if (_cam != null)
+                {
+                    var f = _cam.transform.forward; f.y = 0f;
+                    if (f.sqrMagnitude > 1e-4f) { _miniFwd = f.normalized; _miniRight = new Vector3(_miniFwd.z, 0f, -_miniFwd.x); }
+                }
+                RefreshMiniTexture();
+            }
+            GUI.color = Color.white;
+            GUI.DrawTexture(r, _miniTex);
+            var hero = Flat(_hero.root.position);
+            float scale = r.width * 0.5f / _miniRadius;
+            bool Map(Vector3 p, float pad, out Vector2 m)
+            {
+                var d = p - hero; d.y = 0f;
+                float x = Vector3.Dot(d, _miniRight), y = Vector3.Dot(d, _miniFwd);
+                m = new Vector2(r.center.x + x * scale, r.center.y - y * scale);
+                return x * x + y * y <= (_miniRadius - pad) * (_miniRadius - pad);
+            }
             void Dot(Vector3 p, Color c, float size)
             {
-                var m = Map(p);
+                if (!Map(p, 0.5f, out var m)) return;
                 GUI.color = c;
                 GUI.DrawTexture(new Rect(m.x - size / 2, m.y - size / 2, size, size), _circle);
             }
+            // đường mòn mọi vùng đã dựng (vùng hiện tại + vùng lân cận)
+            var pathCol = new Color(0.85f, 0.7f, 0.45f, 0.9f);
+            foreach (var z in _zones.Values)
+            {
+                if (z.plan == null || z.root == null) continue;
+                var o = z.root.position;
+                foreach (var line in new[] { z.plan.path }.Concat(z.plan.spurs))
+                    for (int i = 0; i + 1 < line.Count; i++)
+                    {
+                        var a = o + V(line[i]); var b = o + V(line[i + 1]);
+                        int n = Mathf.Max(1, Mathf.CeilToInt(Vector3.Distance(a, b) / 1.2f));
+                        for (int k = 0; k < n; k++) Dot(Vector3.Lerp(a, b, k / (float)n), pathCol, Mathf.Max(3f, z.plan.pathWidth * scale));
+                    }
+            }
             if (_plan != null)
             {
-                for (int i = 0; i < _plan.path.Count; i += 2) Dot(V(_plan.path[i]), new Color(0.85f, 0.7f, 0.45f, 0.9f), 5);
-                Dot(V(_plan.start), new Color(0.3f, 1f, 0.5f), 16);
+                Dot(StartPos, new Color(0.3f, 1f, 0.5f), Mathf.Max(10f, _plan.regenRadius * 2f * scale));
                 for (int i = 0; i < _plan.camps.Count; i++)
                 {
                     var c = _plan.camps[i];
-                    Dot(V(c.center), _sim.CampDone(i) ? new Color(0.3f, 0.8f, 0.3f, 0.75f) : new Color(1f, 0.55f, 0.15f, 0.75f), c.radius / IslandRadius * r.width);
+                    Dot(V(c.center), _sim.CampDone(i) ? new Color(0.3f, 0.8f, 0.3f, 0.55f) : new Color(1f, 0.55f, 0.15f, 0.55f), c.radius * 2f * scale);
                 }
             }
-            Dot(GatePos, BossReady ? new Color(1f, 0.2f, 0.2f) : new Color(0.5f, 0.2f, 0.2f), 18);
+            // cổng giữa các vùng: vàng = mở, xám = khóa
+            foreach (var bv in _borders)
+                if (bv.gate != null) Dot(bv.gate.position, bv.open ? new Color(1f, 0.85f, 0.25f) : new Color(0.55f, 0.55f, 0.6f), 12);
+            Dot(GatePos, BossReady ? new Color(1f, 0.2f, 0.2f) : new Color(0.5f, 0.2f, 0.2f), 16);
             foreach (var c in _chests) if (!c.opened) Dot(c.root.position, new Color(1f, 0.8f, 0.2f), 10);
-            foreach (var e in _enemies) if (e.Alive) Dot(e.root.position, e.isBoss ? Color.magenta : new Color(0.9f, 0.15f, 0.15f), e.isBoss ? 16 : 7);
-            Dot(_hero.root.position, Color.white, 13);
-            Dot(_hero.root.position, new Color(0.25f, 0.5f, 1f), 9);
+            foreach (var e in _enemies) if (e.Alive) Dot(e.root.position, e.isBoss ? Color.magenta : new Color(0.9f, 0.15f, 0.15f), e.isBoss ? 14 : 7);
+            // hero luôn ở tâm
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(r.center.x - 6.5f, r.center.y - 6.5f, 13, 13), _circle);
+            GUI.color = new Color(0.25f, 0.5f, 1f);
+            GUI.DrawTexture(new Rect(r.center.x - 4.5f, r.center.y - 4.5f, 9, 9), _circle);
             GUI.color = old;
         }
 

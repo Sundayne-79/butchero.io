@@ -63,7 +63,7 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
   - Đảo đã hạ boss thì cổng luôn mở để farm lại.
   - HUD hiện DPS khuyến nghị (`recommended_power`) và tính năng mở khi hạ boss (`unlock_milestone`).
 - Gate Boss: xong chỉ tiêu bãi rồi tự đi tới **Cổng đỏ**. Boss cứ 2 đòn tung 1 đòn **vùng đỏ cảnh báo** (x`boss_telegraph_mult`) có thể né. Giới hạn thời gian theo TTK x2. Thắng thì mở đảo mới, hero to dần theo `visual_scale`.
-- HUD: minimap, thanh máu, boss bar, thanh ô vũ khí khóa theo `slots.weapon.unlock_map`, bảng Nâng cấp / Rương (gacha 25 cấp + pity) / Túi đồ / Bản đồ (đi đảo) / Cài đặt (tốc độ x1-x3, cheat, reset, validator).
+- HUD: minimap realtime (tâm là hero, chỉ rộng bằng khung camera đang thấy, xoay theo camera; nền là biome + nước thật của lục địa, thấy cả đường mòn và cổng vùng bên cạnh), thanh máu, boss bar, thanh ô vũ khí khóa theo `slots.weapon.unlock_map`, bảng Nâng cấp / Rương (gacha 25 cấp + pity) / Túi đồ / Bản đồ (đi đảo) / Cài đặt (tốc độ x1-x3, cheat, reset, validator).
 - Đồ họa học theo prototype web "Glutton Hook": shader toon 4 bậc + viền đen + rim light, mặt trời ấm + đèn viền tím, sương mù màu biển, vignette. Hero và quái là model riêng có animation (chạy, chém, trúng đòn, chết, ăn mừng); hero vừa chạy vừa chém (animation nửa thân trên).
 - Thiếu model hoặc project chạy URP thì game tự quay về hình khối cũ (`RpgArt.Build*`).
 - Hướng mặt nhân vật: lúc spawn, game đo hướng mũi chân (xương foot -> toe) của rig rồi xoay model cho mũi chân chỉ đúng chiều di chuyển. Console in góc dò được cho từng model. Muốn ép tay thì đặt `RpgModels.CharacterYawOverride`.
