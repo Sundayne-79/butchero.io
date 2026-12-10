@@ -231,8 +231,10 @@ namespace ButcherHero.Playtest.Rpg
                     float ext = Mathf.Max(1e-5f, size[axis]);
                     float baseOff = sign > 0 ? Mathf.Abs(mn[axis]) : Mathf.Abs(mx[axis]); // đáy phải ở 0
                     float sc = baseOff / ext;
-                    for (int j = 0; j < 3; j++)
-                        if (j != axis) sc += Mathf.Abs(b.center[j]) / Mathf.Max(1e-5f, size[j]); // 2 trục ngang cân quanh 0
+                    // 2 trục ngang cân quanh 0; chia cho cạnh ngang lớn nhất để vật mỏng (cờ, tường) không bị đo sai
+                    int j1 = (axis + 1) % 3, j2 = (axis + 2) % 3;
+                    float hor = Mathf.Max(1e-5f, Mathf.Max(size[j1], size[j2]));
+                    sc += (Mathf.Abs(b.center[j1]) + Mathf.Abs(b.center[j2])) / hor;
                     return sc;
                 }
                 float best = Score(1, 1f), keep = best;
