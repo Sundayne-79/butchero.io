@@ -65,18 +65,21 @@ namespace ButcherHero.Playtest.UI
         private AsyncOperation _asyncLoad;
         private Coroutine _loadRoutine;
         private Coroutine _transitionRoutine;
+        private RectTransform _rootCanvasRect;
         private bool _isWaitingForTap;
         private bool _isContinuing;
         private bool _isPressed;
         private float _currentProgress;
-        private int _lastScreenW = -1;
-        private int _lastScreenH = -1;
+        private float _baseHeaderY = -88f;
+        private int _lastCanvasW = -1;
+        private int _lastCanvasH = -1;
 
         public bool IsWaitingForTap => _isWaitingForTap;
         public float CurrentProgress => _currentProgress;
 
         private void Awake()
         {
+            _rootCanvasRect = GetComponent<RectTransform>();
             if (sfxSource == null) sfxSource = GetComponent<AudioSource>();
 
             if (tapToContinueButton != null)
@@ -109,10 +112,21 @@ namespace ButcherHero.Playtest.UI
             }
         }
 
+        private void OnRectTransformDimensionsChange()
+        {
+            ApplyResponsiveLayout(false);
+        }
+
         private void Update()
         {
-            if (Screen.width != _lastScreenW || Screen.height != _lastScreenH)
-                ApplyResponsiveLayout(false);
+            ApplyResponsiveLayout(false);
+
+            // Chuyển động nổi nhẹ nhàng cho cụm tiêu đề "Butchero"
+            if (headerGroupRect != null)
+            {
+                float bob = Mathf.Sin(Time.unscaledTime * 2.1f) * 3.5f;
+                headerGroupRect.anchoredPosition = new Vector2(0f, _baseHeaderY + bob);
+            }
 
             // Hiệu ứng nhịp thở nhẹ nhàng cho nút "Tap to continue" khi đang ở màn chờ
             if (_isWaitingForTap && !_isContinuing && tapToContinueButtonRect != null)
@@ -331,7 +345,8 @@ namespace ButcherHero.Playtest.UI
             if (loadingStatusText != null)
             {
                 int pct = Mathf.RoundToInt(_currentProgress * 100f);
-                loadingStatusText.text = $"Loading... {pct}%";
+                loadingStatusText.richText = true;
+                loadingStatusText.text = $"Loading... <color=#FFE36E>{pct}%</color>";
             }
         }
 
@@ -363,13 +378,16 @@ namespace ButcherHero.Playtest.UI
 
         public void ApplyResponsiveLayout(bool force)
         {
-            int sw = Mathf.Max(1, Screen.width);
-            int sh = Mathf.Max(1, Screen.height);
-            if (!force && sw == _lastScreenW && sh == _lastScreenH) return;
-            _lastScreenW = sw;
-            _lastScreenH = sh;
+            if (_rootCanvasRect == null) _rootCanvasRect = GetComponent<RectTransform>();
+            float cw = _rootCanvasRect != null && _rootCanvasRect.rect.width > 1f ? _rootCanvasRect.rect.width : Screen.width;
+            float ch = _rootCanvasRect != null && _rootCanvasRect.rect.height > 1f ? _rootCanvasRect.rect.height : Screen.height;
+            int iw = Mathf.Max(1, Mathf.RoundToInt(cw));
+            int ih = Mathf.Max(1, Mathf.RoundToInt(ch));
+            if (!force && iw == _lastCanvasW && ih == _lastCanvasH) return;
+            _lastCanvasW = iw;
+            _lastCanvasH = ih;
 
-            bool isLandscape = sw > sh * 1.1f;
+            bool isLandscape = cw > ch * 1.08f;
 
             // Chọn Key Art khớp tỉ lệ màn hình (16:9 cho ngang, 1:1 cho dọc/vuông) để không méo và luôn giữ nhân vật ở tâm
             if (backgroundImage != null)
@@ -387,17 +405,18 @@ namespace ButcherHero.Playtest.UI
                 }
             }
 
-            // Căn chỉnh vùng Title "Butchero" trên đỉnh màn hình nằm gọn trong bầu trời tối phía trên đầu nhân vật
+            // Căn chỉnh vùng Title "Butchero" trên đỉnh màn hình nằm gọn trong bầu trời tối phía trên đầu nhân vật (tránh tai thỏ mobile)
+            _baseHeaderY = isLandscape ? -16f : -88f;
             if (headerGroupRect != null)
             {
-                headerGroupRect.anchoredPosition = new Vector2(0f, isLandscape ? -14f : -72f);
-                headerGroupRect.sizeDelta = new Vector2(isLandscape ? 940f : 980f, isLandscape ? 200f : 250f);
+                headerGroupRect.anchoredPosition = new Vector2(0f, _baseHeaderY);
+                headerGroupRect.sizeDelta = new Vector2(isLandscape ? 940f : 1020f, isLandscape ? 200f : 260f);
             }
 
             if (titleGlowRect != null)
-                titleGlowRect.sizeDelta = new Vector2(isLandscape ? 920f : 980f, isLandscape ? 230f : 280f);
+                titleGlowRect.sizeDelta = new Vector2(isLandscape ? 940f : 1040f, isLandscape ? 235f : 295f);
 
-            float titleSize = isLandscape ? 114f : 142f;
+            float titleSize = isLandscape ? 116f : 154f;
             if (titleMainText != null) titleMainText.fontSize = titleSize;
             if (titleMidExtrudeText != null)
             {
@@ -407,24 +426,24 @@ namespace ButcherHero.Playtest.UI
             if (titleExtrudeText != null)
             {
                 titleExtrudeText.fontSize = titleSize;
-                titleExtrudeText.rectTransform.anchoredPosition = new Vector2(0f, isLandscape ? -12f : -15f);
+                titleExtrudeText.rectTransform.anchoredPosition = new Vector2(0f, isLandscape ? -12f : -16f);
             }
 
             // Căn chỉnh vùng Bottom Dock nằm gọn dưới chân nhân vật trên nền đường đá tối
             if (bottomDockRect != null)
             {
                 bottomDockRect.anchoredPosition = new Vector2(0f, isLandscape ? 28f : 96f);
-                bottomDockRect.sizeDelta = new Vector2(isLandscape ? 700f : 820f, isLandscape ? 142f : 164f);
+                bottomDockRect.sizeDelta = new Vector2(isLandscape ? 700f : 860f, isLandscape ? 144f : 170f);
             }
 
             if (tapToContinueButtonRect != null)
-                tapToContinueButtonRect.sizeDelta = new Vector2(isLandscape ? 540f : 640f, isLandscape ? 114f : 130f);
+                tapToContinueButtonRect.sizeDelta = new Vector2(isLandscape ? 540f : 650f, isLandscape ? 114f : 134f);
 
             if (tapToContinueLabel != null)
-                tapToContinueLabel.fontSize = isLandscape ? 45f : 50f;
+                tapToContinueLabel.fontSize = isLandscape ? 45f : 52f;
 
             if (loadingStatusText != null)
-                loadingStatusText.fontSize = isLandscape ? 32f : 36f;
+                loadingStatusText.fontSize = isLandscape ? 32f : 38f;
         }
 
         private void AttachPressFeedback(GameObject target)
