@@ -283,21 +283,71 @@ namespace ButcherHero.Playtest.Rpg
             Physics.SyncTransforms();
         }
 
-        /// <summary>Giữ vùng cur và mọi vùng giáp nó (để mặt đất liền mạch), huỷ vùng xa; dựng ranh giới + cổng giữa các vùng đang có.</summary>
+        private const float StreamIn = 45f;    // dựng vùng giáp khi hero cách ranh giới của nó dưới 45 m
+        private const float StreamOut = 65f;   // huỷ vùng giáp khi hero đã đi xa ranh giới quá 65 m
+        private float _streamTimer;
+
+        /// <summary>Khoảng cách (xấp xỉ) từ điểm toàn cục g tới ô đất của vùng k, tính từ vùng cur: ~nửa hiệu trường khoảng cách.</summary>
+        private float DistToRegion(int k, int cur, P2 g) => (WorldGraph.Field(k, g.x, g.z) - WorldGraph.Field(cur, g.x, g.z)) * 0.5f;
+
+        private P2 HeroGlobal(int cur)
+        {
+            if (_hero != null && _hero.root != null) return Global(_hero.root.position);
+            var c = WorldGraph.pos[cur]; var st = IslandProgression.Get(database, cur).start;
+            return new P2(c.x + st.x, c.z + st.z);
+        }
+
+        /// <summary>
+        /// Giữ vùng cur + các vùng giáp nó mà hero đang ở gần (mặt đất liền mạch trong tầm nhìn), huỷ vùng xa;
+        /// dựng ranh giới + cổng giữa các vùng đang có. Vùng trung tâm giáp 7-8 vùng nên không dựng hết một lúc.
+        /// </summary>
         private void EnsureZones(int cur)
         {
-            var keep = new HashSet<int>(WorldGraph.AdjacentOf(cur)) { cur };
+            var g = HeroGlobal(cur);
+            var keep = new HashSet<int> { cur };
+            foreach (var k in WorldGraph.AdjacentOf(cur)) if (DistToRegion(k, cur, g) < StreamIn) keep.Add(k);
             foreach (var id in _zones.Keys.ToList())
-            {
-                if (keep.Contains(id)) continue;
-                var z = _zones[id];
-                _chests.RemoveAll(c => c.id.StartsWith(id + "_"));
-                _torchLights.RemoveAll(l => l == null || l.transform.IsChildOf(z.root));
-                Destroy(z.root.gameObject);
-                _zones.Remove(id);
-            }
+                if (!keep.Contains(id)) DestroyZone(id);
             foreach (var id in keep.OrderBy(k => k))
                 if (!_zones.ContainsKey(id)) BuildZone(id);
+            SyncBorders();
+        }
+
+        /// <summary>Dựng dần vùng giáp khi hero đi về phía nó (tối đa 1 vùng mỗi 0.4 s cho đỡ giật), huỷ vùng đã xa.</summary>
+        private void StreamZones(float dt)
+        {
+            _streamTimer -= dt;
+            if (_streamTimer > 0f || _hero == null || _zones.Count == 0) return;
+            _streamTimer = 0.4f;
+            int cur = _builtIsland;
+            var g = HeroGlobal(cur);
+            bool changed = false;
+            foreach (var id in _zones.Keys.ToList())
+                if (id != cur && DistToRegion(id, cur, g) > StreamOut) { DestroyZone(id); changed = true; }
+            foreach (var k in WorldGraph.AdjacentOf(cur).OrderBy(k => DistToRegion(k, cur, g)))
+            {
+                if (_zones.ContainsKey(k) || DistToRegion(k, cur, g) >= StreamIn) continue;
+                BuildZone(k);
+                changed = true;
+                break;
+            }
+            if (!changed) return;
+            SyncBorders();
+            UpdateSea();
+            Physics.SyncTransforms();
+        }
+
+        private void DestroyZone(int id)
+        {
+            var z = _zones[id];
+            _chests.RemoveAll(c => c.id.StartsWith(id + "_"));
+            _torchLights.RemoveAll(l => l == null || l.transform.IsChildOf(z.root));
+            Destroy(z.root.gameObject);
+            _zones.Remove(id);
+        }
+
+        private void SyncBorders()
+        {
             for (int i = _borders.Count - 1; i >= 0; i--)
             {
                 var b = _borders[i];
@@ -640,14 +690,14 @@ namespace ButcherHero.Playtest.Rpg
             if (_seaRenderer == null) return;
             // bờ biển của lục địa = vòng lồi lõm quanh từng vùng (WorldMap.Coast), khớp shader: radius = R + LandPad - 1.8
             const float coastOff = WorldMap.LandPad - 1.8f;
-            var m = RpgLook.WaterMaterial(_theme, IslandRadius + coastOff, _builtIsland);
+            var m = RpgLook.WaterMaterial(_theme, WorldGraph.Weight(_builtIsland) + coastOff, _builtIsland);
             if (m == null) { _seaRenderer.sharedMaterial = RpgArt.Mat(_theme.deep); return; }
             string[] slots = { "_IslB", "_IslC", "_IslD", "_IslE", "_IslF", "_IslG" };
             int slot = 0;
             foreach (var z in _zones.Values)
             {
                 if (z.id == _builtIsland || slot >= slots.Length) continue;
-                m.SetVector(slots[slot++], new Vector4(z.root.position.x, z.root.position.z, z.plan.radius + coastOff, z.id));
+                m.SetVector(slots[slot++], new Vector4(z.root.position.x, z.root.position.z, WorldGraph.Weight(z.id) + coastOff, z.id));
             }
             var old = _seaRenderer.sharedMaterial;
             _seaRenderer.sharedMaterial = m;
@@ -999,6 +1049,7 @@ namespace ButcherHero.Playtest.Rpg
             if (_builtIsland != _sim.Save.currentIsland) BuildIsland();
             if (editorFreeze) return;
             UpdateBridges(dt);
+            StreamZones(dt);
 
             var st = _sim.Stats;
             Vector2 input = ReadMoveInput();

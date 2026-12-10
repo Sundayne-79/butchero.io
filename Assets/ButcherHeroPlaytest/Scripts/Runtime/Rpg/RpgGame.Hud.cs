@@ -527,8 +527,8 @@ namespace ButcherHero.Playtest.Rpg
 
         private string WorldLinksText(int id)
         {
-            var extra = WorldGraph.LinksOf(id).Where(l => l.shortcut || l.loop).Select(l => $"đảo {l.Other(id)}{(l.IsOpen(_sim.Save.unlockedIsland) ? "" : " (khóa)")}").ToList();
-            return extra.Count == 0 ? "" : "  |  Đường tắt: " + string.Join(", ", extra);
+            var extra = WorldGraph.LinksOf(id).Where(l => l.shortcut || l.loop).Select(l => $"vùng {l.Other(id)}{(l.IsOpen(_sim.Save.unlockedIsland) ? "" : " (khóa)")}").ToList();
+            return extra.Count == 0 ? "" : "  |  Cổng tắt: " + string.Join(", ", extra);
         }
 
         /// <summary>Sơ đồ vòng mê cung: đảo (chấm), cầu chính (nâu), cầu khép vòng / đường tắt (xanh), khóa = mờ.</summary>

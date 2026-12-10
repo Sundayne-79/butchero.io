@@ -18,15 +18,18 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 - **Lục địa nhiều vùng môi trường** (`WorldMap` trong `IslandProgression.cs`, mesh ở `Rpg/RpgContinent.cs`):
   - 1 vùng đất liền rộng, chia thành 17 vùng biome. Không còn đảo nổi riêng lẻ và cầu qua biển. Biển chỉ còn ở rìa ngoài lục địa.
   - Ranh giới vùng: điểm thuộc vùng k khi `|p - tâm_k| - R_k` nhỏ nhất (Voronoi có trọng số). Phần lõi bên trong vòng cũng là đất liền.
-  - Các vùng xếp thành vòng mê cung: vùng N thông vùng N+1 qua cổng sau Cổng Boss, vùng 17 thông về vùng 1. Có 2 cổng tắt nối 2 nhánh vòng (3-10, 11-15).
+  - **Bố cục 3 trung tâm** (đi lại nhanh): vùng 1, 2, 3 nằm giữa lục địa và giáp nhau đôi một. 14 vùng còn lại xếp thành vành quanh chúng: 4–8 quanh vùng 3, 9–13 quanh vùng 2, 14–17 quanh vùng 1.
+    - Vùng vành nào cũng có cổng thẳng vào trung tâm của mình. Giữa 2 vùng đã mở bất kỳ chỉ đi qua **tối đa 2 vùng** (vành -> trung tâm -> trung tâm -> vành), ở mọi giai đoạn mở khóa. Ví dụ từ 1 sang 15 đi thẳng qua cổng 1-15, không cần đi hết vòng.
+    - Đường chính vẫn đi N -> N+1 dọc vành (cổng sau Cổng Boss). Vùng 17 khép vành về vùng 4.
+    - Vị trí dựng tự động (`WorldMap.Build`): đặt trung tâm và vành, nắn bằng lò xo, nới ô trung tâm dần tới khi mọi cổng nằm đúng ranh giới chung của 2 vùng. Cùng số vùng luôn ra cùng bản đồ.
   - Ranh giới là **tường cây/đá/tường đổ** xen kẽ đồ của 2 biome (thấy rõ chỗ chuyển môi trường). Chỉ đi qua được ở cổng.
   - Mỗi **cổng** có cột, đuốc, song sắt và biển "[KHÓA]". Cổng chính mở khi hạ Gate Boss vùng N, đúng `unlockedIsland` của master sheet. Cổng tắt mở khi đã tới vùng xa hơn.
   - Mặt đất: lưới chung toàn lục địa (ghép mép khít giữa các vùng). Màu đất pha dần sang biome bên kia trong dải 7 m quanh ranh giới. Gần biển chuyển cát rồi dốc xuống nước.
   - Mỗi biome có **hoa văn địa hình riêng**: hoa đồng cỏ, vân đá hẻm núi, hồ băng nứt, gợn đụn cát, bãi cát nhiệt đới, chấm bi kẹo, đốm bào tử, khe dung nham, vũng nước tàu ma, ô mộ, gạch tàn tích, tấm thép, sân đá cuội, vết nứt máu, rêu phát sáng, gạch đỏ ma cà rồng.
   - Mỗi vùng giữ trang trí, quái và khắc chế riêng (xem phần quái và khắc chế bên dưới). Vào vùng mới hiện banner tên, môi trường, Yếu/Kháng.
-  - Game dựng vùng đang đứng + mọi vùng giáp nó (mặt đất liền mạch). Sang vùng khác (vào sâu 3 m qua cổng) thì dời gốc toạ độ, dựng thêm vùng giáp mới.
+  - Game dựng vùng đang đứng + các vùng giáp nó khi hero tới gần ranh giới (< 45 m, mỗi 0.4 s dựng tối đa 1 vùng), huỷ vùng đã xa (> 65 m). Sang vùng khác (vào sâu 3 m qua cổng) thì dời gốc toạ độ.
   - Bảng Bản đồ có sơ đồ vòng (vùng, cổng chính, cổng tắt, cổng đang khóa) và vẫn dịch chuyển nhanh tới vùng đã mở.
-  - Harness kiểm: mọi cổng nằm đúng ranh giới chung, sâu trong đất; loang theo luật đi lại thì mở hết tới được cả 17 vùng, chỉ mở vùng 1 thì không lọt ra ngoài; đường mòn/bãi/rương nằm trong ô đất của vùng.
+  - Harness kiểm: mọi cổng nằm đúng ranh giới chung, sâu trong đất; ở mọi giai đoạn mở khóa, 2 vùng đã mở bất kỳ cách nhau tối đa 2 vùng; loang theo luật đi lại thì mở hết tới được cả 17 vùng, chỉ mở vùng 1 thì không lọt ra ngoài; đường mòn/bãi/rương nằm trong ô đất của vùng.
   - Xem trước: `BH_LAYOUT_JSON=layout.json dotnet run --project Tools/ConfigHarness -c Release`, rồi `python3 Tools/ConfigHarness/plot_layout.py layout.json islands.png world.png`.
 - Map mỗi đảo (`IslandProgression.cs`, dùng chung cho game 3D, bản idle và bot):
   - Xuất phát ở **Vòng Hồi Máu** cạnh cổng vào: đứng trong vòng hồi 12% máu/giây, quái không vào được.

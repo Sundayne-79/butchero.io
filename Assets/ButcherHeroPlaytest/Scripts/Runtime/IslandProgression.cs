@@ -140,39 +140,51 @@ namespace ButcherHero.Playtest
     }
 
 
-    /// <summary>Cầu nối 2 đảo trên bản đồ thế giới. a &lt; b; cổng khóa mở khi đã mở khóa đảo b.</summary>
+    /// <summary>Cổng nối 2 vùng trên bản đồ thế giới. a &lt; b; cổng khóa mở khi đã mở khóa vùng b.</summary>
     public class WorldLink
     {
         public int a, b;
-        public bool shortcut;   // đường tắt nối 2 nhánh của vòng (không phải đường chính a -> a+1)
-        public bool loop;       // cầu khép vòng đảo cuối -> đảo 1
+        public bool shortcut;   // cổng tắt (vùng vành <-> vùng trung tâm), không phải đường chính a -> a+1
+        public bool loop;       // cổng khép vành ngoài (vùng cuối <-> vùng vành đầu tiên)
         public bool IsOpen(int unlockedIsland) => unlockedIsland >= b;
         public int Other(int id) => id == a ? b : a;
-        public string UnlockText => b == a + 1 ? $"Mở khi hạ Gate Boss đảo {a}" : $"Đường tắt: mở khi đã tới đảo {b}";
+        public string UnlockText => b == a + 1 ? $"Mở khi hạ Gate Boss vùng {a}" : $"Cổng tắt: mở khi đã tới vùng {b}";
     }
 
     /// <summary>
-    /// Bản đồ thế giới: 1 lục địa liền chia thành 17 vùng môi trường (biome) xếp thành vòng mê cung.
-    /// Mỗi vùng có tâm (pos) và bán kính khu chơi R (đường mòn, bãi quái nằm trong R). Đất của vùng là ô
-    /// "Voronoi có trọng số" quanh tâm: điểm thuộc vùng k có |p - tâm_k| - R_k nhỏ nhất. Bờ biển chỉ ở rìa ngoài
-    /// lục địa (cách khu chơi LandPad m). Vùng kề nhau ngăn bởi tường cây/đá; chỉ qua được ở cổng (WorldLink).
+    /// Bản đồ thế giới: 1 lục địa liền chia thành 17 vùng môi trường (biome).
+    /// Bố cục "3 trung tâm": vùng 1, 2, 3 nằm giữa, giáp nhau đôi một; các vùng còn lại xếp thành vành quanh chúng
+    /// (mỗi trung tâm ôm ~5 vùng vành), vùng nào cũng có cổng thẳng vào vùng trung tâm của mình.
+    /// Nhờ đó giữa 2 vùng đã mở bất kỳ chỉ đi qua tối đa 2 vùng (vành -> trung tâm -> trung tâm -> vành),
+    /// ở mọi giai đoạn mở khóa. Đường chính vẫn đi N -> N+1 dọc vành (cổng sau Cổng Boss).
+    /// Đất của vùng là ô "Voronoi có trọng số": điểm thuộc vùng k có |p - tâm_k| - Weight(k) nhỏ nhất.
+    /// Weight = bán kính khu chơi R (đường mòn, bãi quái nằm trong R) + phần nới cho vùng trung tâm (đủ chỗ giáp nhiều vùng).
+    /// Bờ biển chỉ ở rìa ngoài lục địa. Vùng kề nhau ngăn bởi tường cây/đá; chỉ qua được ở cổng (WorldLink).
     /// Toạ độ là toạ độ thế giới (m), z hướng bắc.
     /// </summary>
     public class WorldMap
     {
         public const float ShoreGap = 2.2f;   // khoảng đệm quanh khu chơi
-        public const float Water = 10f;       // khoảng cách 2 khu chơi nối cổng (đất chuyển vùng ở giữa)
-        public const float LandPad = 12f;     // đất kéo dài ra ngoài khu chơi tới bờ biển
+        public const float Water = 10f;       // khoảng cách 2 ô giáp nhau có cổng (đất chuyển vùng ở giữa)
+        public const float LandPad = 12f;     // đất kéo dài ra ngoài ô tới bờ biển
         public const float PassHalfWidth = 2.6f; // nửa bề rộng lối qua cổng
+        public const int MaxBetween = 2;      // tối đa số vùng phải đi qua giữa 2 vùng đã mở
         public readonly Dictionary<int, P2> pos = new Dictionary<int, P2>();
         public readonly List<WorldLink> links = new List<WorldLink>();
+        public readonly Dictionary<int, float> extra = new Dictionary<int, float>();
+        public readonly List<int> hubs = new List<int>();
+        public readonly List<int> ring = new List<int>();   // thứ tự vành ngoài: đa giác lõi lục địa
         public int count;
+
+        public float Weight(int k) => IslandProgression.Radius(k) + (extra.TryGetValue(k, out var e) ? e : 0f);
+        public float LinkDist(int a, int b) => Weight(a) + Weight(b) + ShoreGap * 2f + Water;
+        public int HubOf(int k) => hubs.Contains(k) ? k : LinksOf(k).Select(l => l.Other(k)).FirstOrDefault(o => hubs.Contains(o));
 
         public IEnumerable<WorldLink> LinksOf(int id) => links.Where(l => l.a == id || l.b == id);
         public WorldLink Link(int x, int y) => links.FirstOrDefault(l => (l.a == x && l.b == y) || (l.a == y && l.b == x));
         public IEnumerable<int> Neighbors(int id) => LinksOf(id).Select(l => l.Other(id));
-        public int Prev(int id) => id > 1 ? id - 1 : (Link(1, count) != null ? count : 0);
-        public int Next(int id) => id < count ? id + 1 : (Link(1, count) != null ? 1 : 0);
+        public int Prev(int id) => id > 1 ? id - 1 : 0;
+        public int Next(int id) => id < count ? id + 1 : 0;
 
         public P2 Dir(int from, int to)
         {
@@ -181,7 +193,7 @@ namespace ButcherHero.Playtest
             return l > 1e-4f ? new P2((b.x - a.x) / l, (b.z - a.z) / l) : new P2(0, 1);
         }
 
-        /// <summary>Hướng cầu vào (từ đảo trước) / cầu ra (sang đảo sau). Không có đảo kề thì đối diện hướng còn lại.</summary>
+        /// <summary>Hướng cổng vào (từ vùng trước) / cổng ra (sang vùng sau). Không có vùng kề thì đối diện hướng còn lại.</summary>
         public P2 InDir(int id)
         {
             int p = Prev(id);
@@ -193,113 +205,159 @@ namespace ButcherHero.Playtest
         {
             int n = Next(id);
             if (n > 0 && pos.ContainsKey(n)) return Dir(id, n);
-            int p = id > 1 ? id - 1 : 0;
+            int p = Prev(id);
             if (p > 0 && pos.ContainsKey(p)) { var d = Dir(id, p); return new P2(-d.x, -d.z); }
             return new P2(0, 1);
         }
 
-        public IEnumerable<P2> ShortcutDirs(int id) => LinksOf(id).Where(l => l.shortcut).Select(l => Dir(id, l.Other(id)));
+        public IEnumerable<P2> ShortcutDirs(int id) => LinksOf(id).Where(l => l.shortcut || l.loop).Select(l => Dir(id, l.Other(id)));
 
-        /// <summary>Khoảng cách tâm tối thiểu cho cầu chính giữa 2 đảo.</summary>
-        /// <summary>Số bước giữa 2 đảo khi đi theo vòng chính (theo chiều ngắn hơn).</summary>
-        public int LoopGap(int a, int b)
+        /// <summary>Số cổng ít nhất giữa 2 vùng khi chỉ đi qua cổng đã mở (mở khóa tới vùng unlocked). -1 = không tới được.</summary>
+        public int Hops(int from, int to, int unlocked)
         {
-            int d = Math.Abs(a - b);
-            return Link(1, count) != null ? Math.Min(d, count - d) : d;
-        }
-
-        public static float LinkDist(int a, int b) => IslandProgression.Radius(a) + IslandProgression.Radius(b) + ShoreGap * 2f + Water;
-
-        public static WorldMap Build(int n)
-        {
-            var w = new WorldMap { count = n };
-            if (n <= 0) return w;
-            const float zig = 9f;
-            if (n < 5)
+            if (from == to) return 0;
+            var dist = new Dictionary<int, int> { [from] = 0 };
+            var q = new Queue<int>(); q.Enqueue(from);
+            while (q.Count > 0)
             {
-                // quá ít đảo cho 1 vòng: chuỗi zig-zag về đông
-                w.pos[1] = new P2(0, 0);
-                for (int k = 2; k <= n; k++) w.pos[k] = Step(w.pos[k - 1], k - 1, k, (k % 2 == 0 ? -zig : zig) - (w.pos[k - 1].z), 1f);
-                for (int k = 1; k < n; k++) w.links.Add(new WorldLink { a = k, b = k + 1 });
-                return w;
-            }
-            // khung vòng: lưới tam giác (cho phép vòng lẻ), đi uốn khúc quanh 1 "hồ" ở giữa, có chỗ thụt vào như mê cung
-            var cells = n == Loop17.Length ? Loop17 : RingCells(n);
-            const float cell = 80f;
-            for (int k = 1; k <= n; k++)
-            {
-                var (q, r) = cells[k - 1];
-                w.pos[k] = new P2((q + r * 0.5f) * cell, r * 0.866f * cell);
-            }
-            for (int k = 1; k < n; k++) w.links.Add(new WorldLink { a = k, b = k + 1 });
-            w.links.Add(new WorldLink { a = 1, b = n, loop = true });
-            w.Relax();
-
-            // đường tắt: cặp trên/dưới gần nhau nhất, không qua đảo khác, mỗi đảo tối đa 1 cầu tắt, các cầu tắt cách xa nhau
-            var cands = new List<(int a, int b, float len)>();
-            for (int i = 1; i <= n; i++)
-                for (int j = i + 2; j <= n; j++)
+                int x = q.Dequeue();
+                foreach (var l in LinksOf(x))
                 {
-                    if (w.Link(i, j) != null || w.LoopGap(i, j) < 4) continue;   // đường tắt phải bỏ qua ít nhất 3 đảo
-                    float len = w.pos[i].Dist(w.pos[j]) - IslandProgression.Radius(i) - IslandProgression.Radius(j) - ShoreGap * 2f;
-                    if (len > 40f) continue;
-                    // cổng phải nằm đúng ranh giới chung của 2 vùng, sâu trong đất liền
-                    var ps = w.Passage(i, j);
-                    int r1 = w.RegionAt(ps.x, ps.z, out _, out int r2, out _);
-                    if (!((r1 == i && r2 == j) || (r1 == j && r2 == i)) || w.LandMetric(ps.x, ps.z) > -4f) continue;
-                    if (!w.SegmentClear(i, j)) continue;
-                    cands.Add((i, j, len));
+                    if (!l.IsOpen(unlocked)) continue;
+                    int y = l.Other(x);
+                    if (dist.ContainsKey(y)) continue;
+                    dist[y] = dist[x] + 1;
+                    if (y == to) return dist[y];
+                    q.Enqueue(y);
                 }
-            int want = Math.Max(1, n / 5);
-            var used = new List<(int a, int b)>();
-            foreach (var c in cands.OrderBy(c => c.len))
-            {
-                if (used.Count >= want) break;
-                if (used.Any(u => Math.Abs(u.a - c.a) < 3 || Math.Abs(u.b - c.b) < 3 || u.a == c.b || u.b == c.a)) continue;
-                used.Add((c.a, c.b));
-                w.links.Add(new WorldLink { a = c.a, b = c.b, shortcut = true });
             }
-            return w;
+            return -1;
         }
 
-        // vòng 17 ô trên lưới tam giác (toạ độ trục q, r): đáy đi đông, lên sườn phải, đỉnh đi tây có 1 khúc thụt
-        // vào trong (đảo 10-11), xuống sườn trái về lại đảo 1. Ô trống ở giữa = hồ nước.
-        private static readonly (int q, int r)[] Loop17 =
+        /// <summary>Đường ít cổng nhất (danh sách vùng, gồm 2 đầu) qua cổng đã mở.</summary>
+        public List<int> Route(int from, int to, int unlocked)
         {
-            (0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (4, 1), (4, 2), (3, 3), (2, 3),
-            (2, 2), (1, 2), (1, 3), (0, 4), (-1, 4), (-1, 3), (-1, 2), (-1, 1)
-        };
-
-        /// <summary>Số đảo khác 17: vòng lục giác đơn giản quanh tâm (đủ ô thì dừng).</summary>
-        private static (int q, int r)[] RingCells(int n)
-        {
-            var list = new List<(int, int)>();
-            int ring = 1;
-            while (list.Count < n)
+            var prev = new Dictionary<int, int> { [from] = 0 };
+            var q = new Queue<int>(); q.Enqueue(from);
+            while (q.Count > 0 && !prev.ContainsKey(to))
             {
-                list.Clear();
-                var dirs = new[] { (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1) };
-                int q = ring, r = -ring;
-                for (int side = 0; side < 6; side++)
-                    for (int st = 0; st < ring; st++) { list.Add((q, r)); q += dirs[(side + 1) % 6].Item1; r += dirs[(side + 1) % 6].Item2; }
-                ring++;
+                int x = q.Dequeue();
+                foreach (var l in LinksOf(x))
+                {
+                    int y = l.Other(x);
+                    if (!l.IsOpen(unlocked) || prev.ContainsKey(y)) continue;
+                    prev[y] = x; q.Enqueue(y);
+                }
             }
-            // vòng quá dài: rút bớt ô (giữ thứ tự) - cầu sẽ được kéo ngắn lại khi Relax
-            var res = new (int, int)[n];
-            for (int i = 0; i < n; i++) res[i] = list[(int)((long)i * list.Count / n)];
-            return res;
+            var path = new List<int>();
+            if (!prev.ContainsKey(to)) return path;
+            for (int x = to; x != 0; x = prev[x]) { path.Add(x); if (x == from) break; }
+            path.Reverse();
+            return path;
         }
 
         /// <summary>
-        /// Nắn vị trí: cầu đúng chiều dài (lò xo), đảo không chạm nhau, kéo nhẹ vào giữa cho vòng gọn
-        /// (sinh chỗ 2 nhánh vòng sát nhau để bắc đường tắt). Tất định: cùng số đảo luôn ra cùng bản đồ.
+        /// Dựng bản đồ: thử phần nới cho vùng trung tâm từ nhỏ tới lớn, lấy bản đầu tiên mà mọi cổng nằm đúng ranh giới
+        /// chung của 2 vùng (giáp nhau thật trên đất liền). Tất định: cùng số vùng luôn ra cùng bản đồ.
+        /// </summary>
+        public static WorldMap Build(int n)
+        {
+            WorldMap last = null;
+            for (float hx = 0f; hx <= 70f; hx += 3f)
+            {
+                last = TryBuild(n, hx);
+                if (last.LinksValid()) return last;
+            }
+            return last ?? new WorldMap { count = n };
+        }
+
+        private static WorldMap TryBuild(int n, float hubExtra)
+        {
+            var w = new WorldMap { count = n };
+            if (n <= 0) return w;
+            if (n < 6)
+            {
+                // quá ít vùng cho trung tâm: chuỗi thẳng
+                w.pos[1] = new P2(0, 0);
+                for (int k = 2; k <= n; k++) w.pos[k] = new P2(w.pos[k - 1].x + w.LinkDist(k - 1, k), 0);
+                for (int k = 1; k < n; k++) w.links.Add(new WorldLink { a = k, b = k + 1 });
+                return w;
+            }
+            // H vùng trung tâm (1..H) giáp nhau đôi một ở giữa; vùng H+1..n xếp thành vành, mỗi vùng vành giáp 1 trung tâm.
+            // Đi theo chiều kim đồng hồ quanh lục địa: vành của trung tâm H, rồi H-1, ..., rồi 1, khép lại về vùng vành đầu.
+            int H = n >= 9 ? 3 : 2;
+            for (int k = 1; k <= H; k++) { w.hubs.Add(k); w.extra[k] = hubExtra; }
+            float rh = H == 2 ? w.LinkDist(1, 2) * 0.5f : w.LinkDist(1, 2) / (float)Math.Sqrt(3);
+            var theta = new Dictionary<int, double>();
+            for (int k = 1; k <= H; k++)
+            {
+                theta[k] = 90.0 - (H - k) * 360.0 / H;
+                double t = theta[k] * Math.PI / 180.0;
+                w.pos[k] = new P2((float)Math.Cos(t) * rh, (float)Math.Sin(t) * rh);
+            }
+            int P = n - H, next = H + 1;
+            double span = 360.0 / H + 30.0;
+            var hubOf = new Dictionary<int, int>();
+            for (int g = 0; g < H; g++)
+            {
+                int hub = H - g;
+                int c = P / H + (g < P % H ? 1 : 0);
+                for (int i = 0; i < c; i++, next++)
+                {
+                    double ang = (theta[hub] + span * 0.5 - span * (c == 1 ? 0.5 : i / (double)(c - 1))) * Math.PI / 180.0;
+                    float d = w.LinkDist(hub, next);
+                    w.pos[next] = new P2(w.pos[hub].x + (float)Math.Cos(ang) * d, w.pos[hub].z + (float)Math.Sin(ang) * d);
+                    hubOf[next] = hub;
+                    w.ring.Add(next);
+                }
+            }
+            // cổng: đường chính N -> N+1, các trung tâm nối nhau, mỗi vùng vành -> trung tâm của nó, khép vành n -> H+1
+            for (int k = 1; k < n; k++) w.links.Add(new WorldLink { a = k, b = k + 1 });
+            for (int a = 1; a <= H; a++)
+                for (int b = a + 1; b <= H; b++)
+                    if (w.Link(a, b) == null) w.links.Add(new WorldLink { a = a, b = b, shortcut = true });
+            foreach (var kv in hubOf)
+                if (w.Link(kv.Key, kv.Value) == null) w.links.Add(new WorldLink { a = Math.Min(kv.Key, kv.Value), b = Math.Max(kv.Key, kv.Value), shortcut = true });
+            if (w.Link(H + 1, n) == null) w.links.Add(new WorldLink { a = H + 1, b = n, loop = true });
+            w.Relax();
+            return w;
+        }
+
+        /// <summary>Mọi cổng nằm trên ranh giới chung thật của 2 vùng, sâu trong đất liền.</summary>
+        public bool LinksValid()
+        {
+            // lò xo phải giữ được khoảng cách: cổng không bị bóp, ô không đè nhau
+            foreach (var a in pos.Keys)
+                foreach (var b in pos.Keys)
+                {
+                    if (b <= a) continue;
+                    float d = pos[a].Dist(pos[b]);
+                    float need = Link(a, b) != null ? LinkDist(a, b) - 3f : Weight(a) + Weight(b) + ShoreGap * 2f + 5f;
+                    if (d < need) return false;
+                }
+            foreach (var l in links)
+            {
+                var ps = Passage(l.a, l.b);
+                int r1 = RegionAt(ps.x, ps.z, out _, out int r2, out _);
+                if (!((r1 == l.a && r2 == l.b) || (r1 == l.b && r2 == l.a))) return false;
+                if (LandMetric(ps.x, ps.z) > -4f) return false;
+                // không vùng thứ 3 nào chen sát cổng (ranh giới đủ dài để mở lối)
+                float fa = Field(l.a, ps.x, ps.z);
+                foreach (var k in pos.Keys)
+                    if (k != l.a && k != l.b && Field(k, ps.x, ps.z) < fa + PassHalfWidth + 3f) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Nắn vị trí: cổng đúng khoảng cách (lò xo), ô không đè nhau, kéo nhẹ vào giữa cho lục địa gọn.
         /// </summary>
         private void Relax()
         {
             var ids = pos.Keys.OrderBy(k => k).ToList();
-            for (int it = 0; it < 4000; it++)
+            for (int it = 0; it < 3000; it++)
             {
-                float pull = it < 3000 ? 0.004f : 0f;
+                float pull = it < 2200 ? 0.002f : 0f;
                 float cx = ids.Average(k => pos[k].x), cz = ids.Average(k => pos[k].z);
                 var move = ids.ToDictionary(k => k, k => new P2((cx - pos[k].x) * pull, (cz - pos[k].z) * pull));
                 for (int i = 0; i < ids.Count; i++)
@@ -309,14 +367,7 @@ namespace ButcherHero.Playtest
                         var A = pos[a]; var B = pos[b];
                         float d = Math.Max(0.01f, A.Dist(B));
                         bool linked = Link(a, b) != null;
-                        float want = linked ? LinkDist(a, b) : IslandProgression.Radius(a) + IslandProgression.Radius(b) + ShoreGap * 2f + 9f;
-                        int mid = LoopGap(a, b) == 2 ? (Next(a) == Prev(b) ? Next(a) : Prev(a)) : 0;
-                        if (!linked && mid > 0)
-                        {
-                            // góc tại đảo giữa >= 105°: cầu vào/ra không quặt gắt, đường mòn trong đảo đủ dài
-                            float la = LinkDist(a, mid), lb = LinkDist(mid, b);
-                            want = Math.Max(want, (float)Math.Sqrt(la * la + lb * lb + 2 * la * lb * 0.26));
-                        }
+                        float want = linked ? LinkDist(a, b) : Weight(a) + Weight(b) + ShoreGap * 2f + 9f;
                         if (!linked && d >= want) continue;
                         float f = (d - want) * 0.25f / d;
                         float mx = (B.x - A.x) * f, mz = (B.z - A.z) * f;
@@ -325,22 +376,15 @@ namespace ButcherHero.Playtest
                     }
                 foreach (var k in ids) pos[k] = new P2(pos[k].x + move[k].x, pos[k].z + move[k].z);
             }
-            // đảo 1 làm gốc
             var o = pos[1];
             foreach (var k in ids) pos[k] = new P2(pos[k].x - o.x, pos[k].z - o.z);
-        }
-
-        private static P2 Step(P2 from, int a, int b, float dz, float sx)
-        {
-            float d = LinkDist(a, b);
-            return new P2(from.x + sx * (float)Math.Sqrt(Math.Max(1f, d * d - dz * dz)), from.z + dz);
         }
 
         // ---------- lục địa
         public float Field(int k, float x, float z)
         {
             var c = pos[k];
-            return (float)Math.Sqrt((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z)) - IslandProgression.Radius(k);
+            return (float)Math.Sqrt((x - c.x) * (x - c.x) + (z - c.z) * (z - c.z)) - Weight(k);
         }
 
         /// <summary>Vùng chứa điểm (x, z) và vùng gần thứ 2 (để tô chuyển màu ở ranh giới).</summary>
@@ -358,20 +402,20 @@ namespace ButcherHero.Playtest
 
         public int RegionAt(float x, float z) => RegionAt(x, z, out _, out _, out _);
 
-        /// <summary>Bán kính bờ biển của vùng k theo góc (lồi lõm). Khớp shader nước: edgeR(radius = R + LandPad - 1.8).</summary>
-        public static float Coast(int k, float ang)
+        /// <summary>Bán kính bờ biển của vùng k theo góc (lồi lõm). Khớp shader nước: edgeR(radius = Weight + LandPad - 1.8).</summary>
+        public float Coast(int k, float ang)
         {
-            return IslandProgression.Radius(k) + LandPad + 0.6f + 0.9f * (float)Math.Sin(ang * 3f + k) + 0.5f * (float)Math.Sin(ang * 7f + k * 1.7f);
+            return Weight(k) + LandPad + 0.6f + 0.9f * (float)Math.Sin(ang * 3f + k) + 0.5f * (float)Math.Sin(ang * 7f + k * 1.7f);
         }
 
-        /// <summary>Điểm nằm trong đa giác vòng chính (tâm 1 -> 2 -> ... -> n): phần lõi lục địa, luôn là đất.</summary>
+        /// <summary>Điểm nằm trong đa giác vành ngoài (tâm các vùng vành theo thứ tự): phần lõi lục địa, luôn là đất.</summary>
         public bool InsideLoop(float x, float z)
         {
-            if (count < 3 || Link(1, count) == null) return false;
+            if (ring.Count < 3) return false;
             bool inside = false;
-            for (int i = 1, j = count; i <= count; j = i++)
+            for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++)
             {
-                var a = pos[i]; var b = pos[j];
+                var a = pos[ring[i]]; var b = pos[ring[j]];
                 if ((a.z > z) != (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) inside = !inside;
             }
             return inside;
@@ -385,7 +429,7 @@ namespace ButcherHero.Playtest
             {
                 float dx = x - kv.Value.x, dz = z - kv.Value.z;
                 float d = (float)Math.Sqrt(dx * dx + dz * dz);
-                if (d - IslandProgression.Radius(kv.Key) - LandPad - 2f > best) continue;
+                if (d - Weight(kv.Key) - LandPad - 2f > best) continue;
                 float m = d - Coast(kv.Key, (float)Math.Atan2(dz, dx));
                 if (m < best) best = m;
             }
@@ -422,7 +466,7 @@ namespace ButcherHero.Playtest
             {
                 double ang = i * Math.PI * 2 / rays;
                 float cx = (float)Math.Cos(ang), cz = (float)Math.Sin(ang), r = 0f;
-                for (float t = IslandProgression.Radius(id) * 0.5f; t < 200f; t += step)
+                for (float t = IslandProgression.Radius(id) * 0.5f; t < 260f; t += step)
                 {
                     float x = c.x + cx * t, z = c.z + cz * t;
                     if (LandMetric(x, z) > 0.5f || RegionAt(x, z) != id) break;
@@ -438,7 +482,7 @@ namespace ButcherHero.Playtest
         {
             var A = pos[a]; var B = pos[b];
             float D = A.Dist(B);
-            float u = (D + IslandProgression.Radius(a) - IslandProgression.Radius(b)) * 0.5f;
+            float u = (D + Weight(a) - Weight(b)) * 0.5f;
             var d = Dir(a, b);
             return new P2(A.x + d.x * u, A.z + d.z * u);
         }
@@ -837,7 +881,7 @@ namespace ButcherHero.Playtest
             float rin = Reach(world.Prev(id)), rout = Reach(world.Next(id));
             plan.spurs.Add(new List<P2> { plan.start, new P2(plan.inDir.x * rin, plan.inDir.z * rin) });
             plan.spurs.Add(new List<P2> { plan.gate, new P2(plan.outDir.x * rout, plan.outDir.z * rout) });
-            foreach (var l in world.LinksOf(id).Where(l => l.shortcut))
+            foreach (var l in world.LinksOf(id).Where(l => l.shortcut || l.loop))
             {
                 var d = world.Dir(id, l.Other(id));
                 float rr = Reach(l.Other(id));

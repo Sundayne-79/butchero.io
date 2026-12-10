@@ -73,8 +73,9 @@ def world(src, dst):
     data = json.load(open(src, encoding="utf-8"))
     pad = data[0].get("landPad", 12)
     ids = [i["island"] for i in data]
+    byid0 = {i["island"]: i for i in data}
     C = np.array([i["world"] for i in data], dtype=float)
-    R = np.array([i["radius"] for i in data], dtype=float)
+    R = np.array([i.get("weight", i["radius"]) for i in data], dtype=float)
     minx, maxx = C[:, 0].min() - 80, C[:, 0].max() + 80
     minz, maxz = C[:, 1].min() - 80, C[:, 1].max() + 80
     W = 1500
@@ -91,8 +92,9 @@ def world(src, dst):
     idv = np.array(ids, dtype=float)[:, None, None]
     coast = R[:, None, None] + pad + 0.6 + 0.9 * np.sin(ang * 3 + idv) + 0.5 * np.sin(ang * 7 + idv * 1.7)
     land = (D - coast).min(0)
-    # lõi trong vòng chính
-    poly = C
+    # lõi trong vành ngoài
+    ring = data[0].get("ring") or ids
+    poly = np.array([byid0[k]["world"] for k in ring], dtype=float)
     inside = np.zeros_like(X, dtype=bool)
     n = len(poly)
     for i in range(n):
@@ -128,7 +130,7 @@ def world(src, dst):
             o = byid[l["to"]]
             ax, az = isl["world"]; bx, bz = o["world"]
             Dd = math.hypot(bx - ax, bz - az)
-            u = (Dd + isl["radius"] - o["radius"]) / 2
+            u = (Dd + isl.get("weight", isl["radius"]) - o.get("weight", o["radius"])) / 2
             gx, gy = P(ax + (bx - ax) / Dd * u, az + (bz - az) / Dd * u)
             col = (255, 120, 220) if l["shortcut"] else (120, 220, 255) if l["loop"] else (255, 230, 80)
             d.rectangle([gx - 7, gy - 7, gx + 7, gy + 7], fill=col, outline=(0, 0, 0))

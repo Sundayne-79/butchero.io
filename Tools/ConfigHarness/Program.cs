@@ -205,6 +205,19 @@ internal static class Program
             if (unlocked == world.count && reached.Count != world.count) { Console.WriteLine("[FAIL] Có vùng không đi tới được qua cổng"); _failures++; }
             if (unlocked == 1 && reached.Count != 1) { Console.WriteLine("[FAIL] Lọt khỏi vùng 1 khi cổng còn khóa"); _failures++; }
         }
+        // số vùng phải đi qua giữa 2 vùng đã mở, ở mọi giai đoạn mở khóa
+        int worst = 0; string worstTxt = "";
+        for (int u = 1; u <= world.count; u++)
+            for (int a = 1; a <= u; a++)
+                for (int b = a + 1; b <= u; b++)
+                {
+                    int h = world.Hops(a, b, u);
+                    if (h < 0) { Console.WriteLine($"[FAIL] Mở {u} vùng: vùng {a} không tới được vùng {b}"); _failures++; continue; }
+                    if (h - 1 > worst) { worst = h - 1; worstTxt = $"{a} -> {b} khi mở {u} vùng: {string.Join(" -> ", world.Route(a, b, u))}"; }
+                }
+        Console.WriteLine($"  Đi qua nhiều nhất {worst} vùng ở giữa ({worstTxt})");
+        if (worst > WorldMap.MaxBetween) { Console.WriteLine($"[FAIL] Có cặp vùng phải đi qua hơn {WorldMap.MaxBetween} vùng"); _failures++; }
+        Console.WriteLine($"  Trung tâm: {string.Join(", ", world.hubs.Select(h => $"vùng {h} (nới {world.Weight(h) - IslandProgression.Radius(h):0} m)"))}");
         Console.WriteLine("  Vùng giáp nhau: " + string.Join(" ", world.pos.Keys.Select(k => $"{k}:[{string.Join(",", world.AdjacentOf(k))}]")));
         foreach (var a in world.pos.Keys)
             foreach (var b in world.pos.Keys.Where(b => b > a))
@@ -237,7 +250,7 @@ internal static class Program
                 island = isl.island_id, name = isl.name, plan.radius, plan.regenRadius, plan.pathWidth,
                 start = new[] { plan.start.x, plan.start.z }, gate = new[] { plan.gate.x, plan.gate.z },
                 path = plan.path.Select(q => new[] { q.x, q.z }), spurs = plan.spurs.Select(sp => sp.Select(q => new[] { q.x, q.z })),
-                world = new[] { world.pos[isl.island_id].x, world.pos[isl.island_id].z }, landPad = WorldMap.LandPad,
+                world = new[] { world.pos[isl.island_id].x, world.pos[isl.island_id].z }, landPad = WorldMap.LandPad, weight = world.Weight(isl.island_id), ring = world.ring,
                 links = world.LinksOf(isl.island_id).Where(l => l.a == isl.island_id).Select(l => new { to = l.b, l.shortcut, l.loop }),
                 chests = plan.chestSpots.Select(q => new[] { q.x, q.z }),
                 camps = plan.camps.Select(c => new { c.title, mob = c.mob.name, role = c.mob.role.ToString(), c.quota, c.radius, center = new[] { c.center.x, c.center.z } })
@@ -246,7 +259,7 @@ internal static class Program
             {
                 float dot = plan.inDir.x * plan.outDir.x + plan.inDir.z * plan.outDir.z;
                 double ang = Math.Acos(Math.Max(-1, Math.Min(1, dot))) * 180 / Math.PI;
-                if (ang < 60) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: cầu vào/ra lệch nhau chỉ {ang:0}°"); _failures++; }
+                if (ang < 60 && !world.hubs.Contains(isl.island_id)) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: cầu vào/ra lệch nhau chỉ {ang:0}°"); _failures++; }
             }
             if (plan.camps.Any(c => c.center.Length > plan.radius - 2f)) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: bãi ra ngoài mép đảo"); _failures++; }
             foreach (var c in plan.camps)
