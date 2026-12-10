@@ -178,6 +178,7 @@ namespace ButcherHero.Playtest.Rpg
             go.name = name;
             go.transform.localPosition = Vector3.zero;
             go.transform.localRotation = Quaternion.Euler(0, ModelYaw, 0);
+            if (!IsCharacter(name) && !name.StartsWith("w_")) go.transform.localRotation = Quaternion.Euler(0, ModelYaw, 0) * Upright(name, go);
             if (IsCharacter(name)) go.transform.localRotation = Quaternion.Euler(0, ModelYaw + FaceYaw(name, go, visual), 0);
             float baseScale = height * UnitFix(name, go);
             go.transform.localScale = Vector3.one * (baseScale * RpgScaleSettings.Current.Multiplier(name));
@@ -192,6 +193,63 @@ namespace ButcherHero.Playtest.Rpg
                 if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;
             }
             return visual;
+        }
+
+        private static readonly Dictionary<string, Quaternion> _upright = new Dictionary<string, Quaternion>();
+
+        /// <summary>
+        /// Xoay để đồ vật đứng thẳng. Pipeline Blender đặt đáy model ở 0 và tâm ngang ở giữa, nên trục "lên" là
+        /// trục có bounds [0, h], còn 2 trục ngang đối xứng quanh 0. Đo bounds của mesh trong khung của model
+        /// (không phụ thuộc góc xoay gốc của FBX), tìm trục lên và xoay nó về +Y. Model đã đứng thẳng thì giữ nguyên.
+        /// </summary>
+        private static Quaternion Upright(string name, GameObject inst)
+        {
+            if (_upright.TryGetValue(name, out var q)) return q;
+            q = Quaternion.identity;
+            var toLocal = inst.transform.worldToLocalMatrix;
+            bool any = false;
+            Bounds b = default;
+            void Add(Mesh mesh, Matrix4x4 m)
+            {
+                if (mesh == null) return;
+                var mb = mesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = mb.center + Vector3.Scale(mb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var p = m.MultiplyPoint3x4(c);
+                    if (!any) { b = new Bounds(p, Vector3.zero); any = true; }
+                    else b.Encapsulate(p);
+                }
+            }
+            foreach (var mf in inst.GetComponentsInChildren<MeshFilter>(true)) Add(mf.sharedMesh, toLocal * mf.transform.localToWorldMatrix);
+            foreach (var smr in inst.GetComponentsInChildren<SkinnedMeshRenderer>(true)) Add(smr.sharedMesh, toLocal * smr.transform.localToWorldMatrix);
+            if (any)
+            {
+                Vector3 mn = b.min, mx = b.max, size = b.size;
+                float Score(int axis, float sign)
+                {
+                    float ext = Mathf.Max(1e-5f, size[axis]);
+                    float baseOff = sign > 0 ? Mathf.Abs(mn[axis]) : Mathf.Abs(mx[axis]); // đáy phải ở 0
+                    float sc = baseOff / ext;
+                    for (int j = 0; j < 3; j++)
+                        if (j != axis) sc += Mathf.Abs(b.center[j]) / Mathf.Max(1e-5f, size[j]); // 2 trục ngang cân quanh 0
+                    return sc;
+                }
+                float best = Score(1, 1f), keep = best;
+                Vector3 up = Vector3.up;
+                for (int axis = 0; axis < 3; axis++)
+                    foreach (float sign in new[] { 1f, -1f })
+                    {
+                        if (axis == 1 && sign > 0) continue;
+                        float sc = Score(axis, sign);
+                        if (sc < best) { best = sc; up = sign * (axis == 0 ? Vector3.right : axis == 1 ? Vector3.up : Vector3.forward); }
+                    }
+                // chỉ xoay khi trục khác rõ ràng khớp hơn trục Y hiện tại
+                if (up != Vector3.up && best < keep - 0.15f) q = Quaternion.FromToRotation(up, Vector3.up);
+            }
+            _upright[name] = q;
+            if (q != Quaternion.identity) Debug.Log($"[ButcherHero] Dựng đứng model {name} (trục lên gốc của model: {Quaternion.Inverse(q) * Vector3.up}).");
+            return q;
         }
 
         /// <summary>
