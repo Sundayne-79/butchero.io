@@ -288,7 +288,21 @@ namespace ButcherHero.Playtest.Rpg
         private float _streamTimer;
 
         /// <summary>Khoảng cách (xấp xỉ) từ điểm toàn cục g tới ô đất của vùng k, tính từ vùng cur: ~nửa hiệu trường khoảng cách.</summary>
-        private float DistToRegion(int k, int cur, P2 g) => (WorldGraph.Field(k, g.x, g.z) - WorldGraph.Field(cur, g.x, g.z)) * 0.5f;
+        private float DistToRegion(int k, int cur, P2 g)
+        {
+            WorldGraph.RegionAt(g.x, g.z, out float f1, out _, out _);
+            return (WorldGraph.Field(k, g.x, g.z) - f1) * 0.5f;
+        }
+
+        /// <summary>Vùng cần xét để dựng: giáp vùng hiện tại hoặc giáp chỗ hero đang đứng (vd đang ở quảng trường).</summary>
+        private IEnumerable<int> StreamCandidates(int cur, P2 g)
+        {
+            int here = WorldGraph.RegionAt(g.x, g.z);
+            var set = new HashSet<int>(WorldGraph.AdjacentOf(cur)) { here };
+            foreach (var k in WorldGraph.AdjacentOf(here)) set.Add(k);
+            set.Remove(cur);
+            return set;
+        }
 
         private P2 HeroGlobal(int cur)
         {
@@ -305,7 +319,7 @@ namespace ButcherHero.Playtest.Rpg
         {
             var g = HeroGlobal(cur);
             var keep = new HashSet<int> { cur };
-            foreach (var k in WorldGraph.AdjacentOf(cur)) if (DistToRegion(k, cur, g) < StreamIn) keep.Add(k);
+            foreach (var k in StreamCandidates(cur, g)) if (DistToRegion(k, cur, g) < StreamIn) keep.Add(k);
             foreach (var id in _zones.Keys.ToList())
                 if (!keep.Contains(id)) DestroyZone(id);
             foreach (var id in keep.OrderBy(k => k))
@@ -324,7 +338,7 @@ namespace ButcherHero.Playtest.Rpg
             bool changed = false;
             foreach (var id in _zones.Keys.ToList())
                 if (id != cur && DistToRegion(id, cur, g) > StreamOut) { DestroyZone(id); changed = true; }
-            foreach (var k in WorldGraph.AdjacentOf(cur).OrderBy(k => DistToRegion(k, cur, g)))
+            foreach (var k in StreamCandidates(cur, g).OrderBy(k => DistToRegion(k, cur, g)))
             {
                 if (_zones.ContainsKey(k) || DistToRegion(k, cur, g) >= StreamIn) continue;
                 BuildZone(k);
@@ -364,6 +378,7 @@ namespace ButcherHero.Playtest.Rpg
 
         private ZoneView BuildZone(int id)
         {
+            if (id == WorldMap.Plaza) return BuildPlaza();
             var isl = database.islands.GetIsland(id) ?? database.islands.islands[0];
             var z = new ZoneView { id = id, plan = IslandProgression.Get(database, id), biome = RpgArt.Biome(id), extent = WorldGraph.Extent(id) };
             z.theme = RpgLook.ForIsland(id, z.biome);
@@ -380,6 +395,93 @@ namespace ButcherHero.Playtest.Rpg
                 BuildZoneContents(isl);
             }
             finally { _plan = kPlan; _biome = kBiome; _theme = kTheme; _layout = kLayout; _world = kWorld; _cellExtent = kExt; }
+            return z;
+        }
+
+        private const float PlazaHealRadius = 6f;
+
+        /// <summary>
+        /// Quảng trường trung tâm: không quái, sân lát đá, lối mòn toả ra các cổng sang vành trong,
+        /// cột mốc cao ở giữa (nhìn thấy từ xa) + vòng hồi máu quanh chân cột.
+        /// </summary>
+        private ZoneView BuildPlaza()
+        {
+            int id = WorldMap.Plaza;
+            var w = WorldGraph;
+            var z = new ZoneView { id = id, plan = null, biome = RpgArt.Biome(id), extent = w.Extent(id) };
+            z.theme = RpgLook.ForIsland(id, z.biome);
+            z.root = new GameObject("Plaza - Quảng trường trung tâm").transform;
+            z.root.SetParent(_root, false);
+            z.root.position = ZonePos(id);
+            _zones[id] = z;
+            var c = w.pos[id];
+            var gates = w.LinksOf(id).Select(l => { var p = w.Passage(id, l.Other(id)); return new Vector3(p.x - c.x, 0, p.z - c.z); }).ToList();
+            float SpokeDist(Vector3 p)
+            {
+                float best = float.MaxValue;
+                foreach (var g in gates)
+                {
+                    var d = g; float len2 = d.sqrMagnitude;
+                    float t = len2 > 0 ? Mathf.Clamp01(Vector3.Dot(p, d) / len2) : 0f;
+                    best = Mathf.Min(best, Vector3.Distance(p, d * t));
+                }
+                return best;
+            }
+            Color dirt = Color.Lerp(z.theme.cY, z.theme.cA, 0.35f), paving = new Color(0.82f, 0.78f, 0.68f);
+            Color Paint(Vector3 p, Color baseCol)
+            {
+                float r = new Vector2(p.x, p.z).magnitude;
+                if (r < 11f) return ((Mathf.FloorToInt(p.x / 1.4f) + Mathf.FloorToInt(p.z / 1.4f)) & 1) == 0 ? paving : paving * 0.92f;
+                if (SpokeDist(p) < 1.8f) return Color.Lerp(dirt, baseCol, 0.2f);
+                return baseCol;
+            }
+            if (RpgModels.Available)
+            {
+                var ground = new GameObject("Plaza Terrain");
+                ground.transform.SetParent(z.root, false);
+                ground.AddComponent<MeshFilter>().sharedMesh = RpgContinent.BuildRegionMesh(w, id, z.extent, k => RpgLook.ForIsland(k, RpgArt.Biome(k)), k => RpgArt.Biome(k).decorKind, Paint);
+                var gr = ground.AddComponent<MeshRenderer>();
+                gr.sharedMaterial = RpgModels.Toon(Color.white, 0f);
+                gr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            // cột mốc: đế đá + thân cao + tinh thể đỉnh, 4 đuốc quanh chân
+            var mark = new GameObject("Landmark").transform;
+            mark.SetParent(z.root, false);
+            Color stone = new Color(0.62f, 0.6f, 0.58f), crystal = new Color(0.45f, 0.8f, 1f);
+            RpgArt.Prim(PrimitiveType.Cylinder, mark, new Vector3(0, 0.25f, 0), new Vector3(4.2f, 0.25f, 4.2f), stone * 0.9f, "Base");
+            RpgArt.Prim(PrimitiveType.Cube, mark, new Vector3(0, 4.5f, 0), new Vector3(1.6f, 8.5f, 1.6f), stone, "Pillar");
+            var top = RpgArt.Prim(PrimitiveType.Cube, mark, new Vector3(0, 9.6f, 0), new Vector3(1.3f, 1.3f, 1.3f), crystal, "Crystal");
+            top.transform.localRotation = Quaternion.Euler(45f, 0, 45f);
+            RpgCollision.AddColliders(mark);
+            var healRoot = new GameObject("Plaza Heal").transform;
+            healRoot.SetParent(z.root, false);
+            RpgArt.Prim(PrimitiveType.Cylinder, healRoot, new Vector3(0, 0.03f, 0), new Vector3(PlazaHealRadius * 2f, 0.02f, PlazaHealRadius * 2f), new Color(0.35f, 0.8f, 0.55f), "HealFloor");
+            var pm = RpgModels.Available ? RpgModels.Toon(Color.white, 0.03f) : null;
+            for (int i = 0; i < 4; i++)
+            {
+                float a = i * Mathf.PI * 0.5f + Mathf.PI * 0.25f;
+                var t = new GameObject("Torch").transform;
+                t.SetParent(z.root, false);
+                t.localPosition = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * (PlazaHealRadius + 1.2f);
+                if (pm != null && RpgModels.Spawn("p_torch_lit", t, 1.8f, pm) != null)
+                {
+                    var l = new GameObject("Flame").AddComponent<Light>();
+                    l.transform.SetParent(t, false);
+                    l.transform.localPosition = new Vector3(0, 1.8f, 0);
+                    l.type = LightType.Point; l.color = new Color(1f, 0.55f, 0.2f); l.range = 7f; l.intensity = 1.6f * RpgScaleSettings.Current.pointLights;
+                    _torchLights.Add(l);
+                }
+            }
+            // trang trí: ven quảng trường, tránh sân giữa và lối mòn ra cổng
+            var rng = new System.Random(4242);
+            int decor = Mathf.RoundToInt(RpgContinent.Area(z.extent) * 0.012f);
+            for (int i = 0, tries = 0; i < decor && tries < decor * 8; tries++)
+            {
+                if (!RpgContinent.RandomInCell(w, id, z.extent, rng, 2f, out var p)) continue;
+                if (p.magnitude < 14f || SpokeDist(p) < 3.5f) continue;
+                i++;
+                RpgArt.BuildDecorModel(z.biome, z.root, p, rng, _torchLights);
+            }
             return z;
         }
 
@@ -592,19 +694,7 @@ namespace ButcherHero.Playtest.Rpg
             root.localPosition = Vector3.zero;
             bv.root = root;
             var ca = w.pos[a];
-            var rng = new System.Random(a * 7349 + b * 131);
-            if (RpgModels.Available)
-            {
-                int n = 0;
-                foreach (var (p, sOff) in w.BorderPoints(a, b, 2.3f))
-                {
-                    if (link != null && Mathf.Abs(sOff) < BridgeHalfWidth + 1.3f) continue;
-                    var d = w.Dir(a, b);
-                    float j = ((float)rng.NextDouble() - 0.5f) * 1.2f;
-                    var local = new Vector3(p.x - ca.x + d.x * j, 0, p.z - ca.z + d.z * j);
-                    RpgArt.BuildBarrierModel((n++ & 1) == 0 ? za.biome : zb.biome, root, local, rng);
-                }
-            }
+            // ranh giới là kênh nước (WorldMap.LandMetric), không cần tường; chỉ cổng mới có eo đất
             if (link == null) return bv;
 
             // cổng ở giữa ranh giới, quay theo hướng a -> b
@@ -655,11 +745,8 @@ namespace ButcherHero.Playtest.Rpg
             {
                 if (z.bars == null || z.link == null) continue;
                 bool open = z.link.IsOpen(_sim.Save.unlockedIsland);
-                if (open && !z.open && (z.a == _builtIsland || z.b == _builtIsland))
-                {
-                    int other = z.link.Other(_builtIsland);
-                    Banner(z.link.shortcut ? $"Cổng tắt sang vùng {other} đã mở!" : $"Cổng sang vùng {other} đã mở! Đi qua cổng sau Cổng Boss.", 4f);
-                }
+                if (open && !z.open && z.link.shortcut && (z.a == _builtIsland || z.b == _builtIsland))
+                    Banner($"Cổng tắt sang vùng {z.link.Other(_builtIsland)} đã mở!", 4f);
                 z.open = open;
                 var lp = z.bars.localPosition;
                 lp.y = Mathf.MoveTowards(lp.y, open ? -3.4f : 0f, dt * 2.2f);
@@ -1015,7 +1102,11 @@ namespace ButcherHero.Playtest.Rpg
                 if (unlocked)
                 {
                     RefreshHeroLook();
-                    Banner($"ĐẢO MỚI: {database.islands.GetIsland(_sim.Save.unlockedIsland)?.name}! Cổng trên cầu sau Cổng Boss đã mở.", 4f);
+                    {
+                        int nu = _sim.Save.unlockedIsland;
+                        bool viaPlaza = WorldGraph.Link(nu - 1, nu) == null && WorldGraph.Link(WorldMap.Plaza, nu) != null;
+                        Banner($"VÙNG MỚI: {database.islands.GetIsland(nu)?.name}! " + (viaPlaza ? "Cổng sang vùng mới ở quảng trường trung tâm đã mở." : "Cổng sau Cổng Boss đã mở."), 4f);
+                    }
                 }
             }
             else
@@ -1072,7 +1163,8 @@ namespace ButcherHero.Playtest.Rpg
             {
                 _sim.HeroHp = Math.Min(st.maxHp, _sim.HeroHp + st.regenPerSec * dt);
                 // Vòng Hồi Máu (FG_01): đứng trong vòng ở điểm xuất phát hồi nhanh, quái không vào được
-                bool inRegen = _boss == null && Vector3.Distance(Flat(_hero.root.position), StartPos) < _plan.regenRadius;
+                bool inRegen = _boss == null && (Vector3.Distance(Flat(_hero.root.position), StartPos) < _plan.regenRadius
+                    || (_zones.TryGetValue(WorldMap.Plaza, out var plz) && Vector3.Distance(Flat(_hero.root.position), Flat(plz.root.position)) < PlazaHealRadius));
                 if (inRegen) _sim.HeroHp = Math.Min(st.maxHp, _sim.HeroHp + st.maxHp * regenCirclePctPerSec * dt);
                 _nearCamp = NearestCamp(_hero.root.position);
                 float speed = database.heroStats.base_profile.base_move_speed_mps * 1.3f;

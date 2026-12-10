@@ -66,6 +66,7 @@ namespace ButcherHero.Playtest.Rpg
             };
             switch (islandId)
             {
+                case 0: return S("#BDB39A", "#8C8576", "#3FA9F5", "#CFE6F5", "#7A6A52", "#6E9E5A", "#8A8A8A", 13);   // quảng trường trung tâm: sân đá, làng
                 case 1: return S("#6DBE45", "#8B6B3E", "#3FA9F5", "#9AD8FF", "#7A5230", "#3E9B3A", "#4E8F2A", 0);   // Meadowlands: cây
                 case 2: return S("#C9955B", "#8E5B32", "#3A8FD0", "#F2C98E", "#9C6B43", "#B5814C", "#8A5A3A", 1);   // Canyon: đá
                 case 3: return S("#E8F3FA", "#A9C7DB", "#5BA7D6", "#CFE8F7", "#9FD3F0", "#FFFFFF", "#6FA8D8", 2);   // Băng: tinh thể

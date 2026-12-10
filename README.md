@@ -18,11 +18,14 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 - **Lục địa nhiều vùng môi trường** (`WorldMap` trong `IslandProgression.cs`, mesh ở `Rpg/RpgContinent.cs`):
   - 1 vùng đất liền rộng, chia thành 17 vùng biome. Không còn đảo nổi riêng lẻ và cầu qua biển. Biển chỉ còn ở rìa ngoài lục địa.
   - Ranh giới vùng: điểm thuộc vùng k khi `|p - tâm_k| - R_k` nhỏ nhất (Voronoi có trọng số). Phần lõi bên trong vòng cũng là đất liền.
-  - **Bố cục 3 trung tâm** (đi lại nhanh): vùng 1, 2, 3 nằm giữa lục địa và giáp nhau đôi một. 14 vùng còn lại xếp thành vành quanh chúng: 4–8 quanh vùng 3, 9–13 quanh vùng 2, 14–17 quanh vùng 1.
-    - Vùng vành nào cũng có cổng thẳng vào trung tâm của mình. Giữa 2 vùng đã mở bất kỳ chỉ đi qua **tối đa 2 vùng** (vành -> trung tâm -> trung tâm -> vành), ở mọi giai đoạn mở khóa. Ví dụ từ 1 sang 15 đi thẳng qua cổng 1-15, không cần đi hết vòng.
-    - Đường chính vẫn đi N -> N+1 dọc vành (cổng sau Cổng Boss). Vùng 17 khép vành về vùng 4.
-    - Vị trí dựng tự động (`WorldMap.Build`): đặt trung tâm và vành, nắn bằng lò xo, nới ô trung tâm dần tới khi mọi cổng nằm đúng ranh giới chung của 2 vùng. Cùng số vùng luôn ra cùng bản đồ.
-  - Ranh giới là **tường cây/đá/tường đổ** xen kẽ đồ của 2 biome (thấy rõ chỗ chuyển môi trường). Chỉ đi qua được ở cổng.
+  - **Công thức xếp map** (học cấu trúc thể loại từ ảnh map mẫu: biome là khối đất ngăn bởi kênh nước, nối ở eo đất có cổng, giữa có khu trung tâm; không chép tên/nội dung):
+    1. **Quảng trường trung tâm** (vùng 0): không có quái, sân lát đá, cột mốc cao, vòng hồi máu; có cổng sang 6 vùng vành trong.
+    2. **Vành trong** = vùng 1–6, nhỏ (vùng đầu game), ôm quanh quảng trường. Đi từ vùng này sang vùng kia qua quảng trường. Cổng quảng trường -> vùng k mở khi hạ Gate Boss vùng k-1.
+    3. **Vành ngoài** = vùng 7–17, to dần, ôm quanh vành trong. Đường chính đi thẳng 6 -> 7 -> ... -> 17 qua cổng sau Cổng Boss. Mỗi vùng vành ngoài có thêm cổng tắt vào vùng vành trong gần nhất. Vùng 17 khép vành về vùng 7.
+    4. **Quãng đường**: giữa 2 vùng đã mở bất kỳ chỉ đi qua **tối đa 2 vùng** (ngoài -> trong -> quảng trường -> trong -> ngoài), ở mọi giai đoạn mở khóa. Quảng trường không tính là vùng.
+    5. **Độ to tăng dần**: bán kính khu chơi `24 + 1.1 × vùng` (vùng 1: 25 m, vùng 17: 43 m). Diện tích đất: vùng 1 ~3.4k m² -> vùng 17 ~8.5k m².
+    6. **Ranh giới là kênh nước** rộng ~5 m. Chỉ ở cổng có eo đất ~10 m để đi qua.
+    - Vị trí tính tự động (`WorldMap.Build`): đặt quảng trường và 2 vành theo tổng dây cung, nắn bằng lò xo, nới quảng trường dần tới khi mọi cổng nằm đúng ranh giới chung của 2 vùng. Cùng số vùng luôn ra cùng bản đồ.
   - Mỗi **cổng** có cột, đuốc, song sắt và biển "[KHÓA]". Cổng chính mở khi hạ Gate Boss vùng N, đúng `unlockedIsland` của master sheet. Cổng tắt mở khi đã tới vùng xa hơn.
   - Mặt đất: lưới chung toàn lục địa (ghép mép khít giữa các vùng). Màu đất pha dần sang biome bên kia trong dải 7 m quanh ranh giới. Gần biển chuyển cát rồi dốc xuống nước.
   - Mỗi biome có **hoa văn địa hình riêng**: hoa đồng cỏ, vân đá hẻm núi, hồ băng nứt, gợn đụn cát, bãi cát nhiệt đới, chấm bi kẹo, đốm bào tử, khe dung nham, vũng nước tàu ma, ô mộ, gạch tàn tích, tấm thép, sân đá cuội, vết nứt máu, rêu phát sáng, gạch đỏ ma cà rồng.
@@ -35,7 +38,7 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
   - Xuất phát ở **Vòng Hồi Máu** cạnh cổng vào: đứng trong vòng hồi 12% máu/giây, quái không vào được.
   - Một **đường mòn** uốn lượn băng qua giữa đảo. Dọc đường là **3–6 bãi quái** xếp theo độ khó (số bãi = 3 + đảo/5).
   - **Cổng Boss** ở cuối đường, ngay trước cổng ra. Cổng tắt có lối nhánh nối vào đường mòn.
-  - **Rương ẩn** giấu sát mép đảo, xa đường mòn. Đảo to dần: bán kính 26 + 0.75 × số đảo.
+  - **Rương ẩn** giấu sát mép đảo, xa đường mòn. Vùng to dần: bán kính khu chơi 24 + 1.1 × số vùng.
 - **Khắc chế theo đặc điểm quái** (07_enemies_bestiary + ma trận khắc chế 01_master_config):
   - Mỗi quái có Vũ khí quái / Yếu / Kháng riêng. Ví dụ Grass Goblin: yếu Cut (-50%), kháng Smash (+50%).
   - Sát thương = ATK × (1 − resistance) theo vũ khí đang cầm. Yếu -50% -> x1.5. Kháng +75% -> x0.25. Kẹp trong [0.1, 1.9].

@@ -176,7 +176,7 @@ internal static class Program
                 for (int j = 0; j < nz; j++)
                 {
                     float x = minx + i * st, z = minz + j * st;
-                    reg[i, j] = world.LandMetric(x, z) > -1.2f ? 0 : world.RegionAt(x, z);
+                    reg[i, j] = world.LandMetric(x, z) > -1.2f ? -1 : world.RegionAt(x, z);
                 }
             var seen = new bool[nx, nz];
             var q = new Queue<(int, int)>();
@@ -191,7 +191,7 @@ internal static class Program
                 foreach (var (di, dj) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
                 {
                     int a = i + di, b = j + dj;
-                    if (a < 0 || b < 0 || a >= nx || b >= nz || seen[a, b] || reg[a, b] == 0) continue;
+                    if (a < 0 || b < 0 || a >= nx || b >= nz || seen[a, b] || reg[a, b] < 0) continue;
                     if (reg[a, b] != reg[i, j])
                     {
                         var l = world.Link(reg[i, j], reg[a, b]);
@@ -200,7 +200,7 @@ internal static class Program
                     seen[a, b] = true; q.Enqueue((a, b));
                 }
             }
-            reached.Remove(0);
+            reached.Remove(-1); reached.Remove(WorldMap.Plaza);
             Console.WriteLine($"  Đi bộ (mở {unlocked} vùng): tới được {reached.Count} vùng [{string.Join(",", reached.OrderBy(x => x))}]");
             if (unlocked == world.count && reached.Count != world.count) { Console.WriteLine("[FAIL] Có vùng không đi tới được qua cổng"); _failures++; }
             if (unlocked == 1 && reached.Count != 1) { Console.WriteLine("[FAIL] Lọt khỏi vùng 1 khi cổng còn khóa"); _failures++; }
@@ -211,17 +211,23 @@ internal static class Program
             for (int a = 1; a <= u; a++)
                 for (int b = a + 1; b <= u; b++)
                 {
-                    int h = world.Hops(a, b, u);
+                    int h = world.RegionsBetween(a, b, u);
                     if (h < 0) { Console.WriteLine($"[FAIL] Mở {u} vùng: vùng {a} không tới được vùng {b}"); _failures++; continue; }
-                    if (h - 1 > worst) { worst = h - 1; worstTxt = $"{a} -> {b} khi mở {u} vùng: {string.Join(" -> ", world.Route(a, b, u))}"; }
+                    if (h > worst) { worst = h; worstTxt = $"{a} -> {b} khi mở {u} vùng: {string.Join(" -> ", world.Route(a, b, u))}"; }
                 }
         Console.WriteLine($"  Đi qua nhiều nhất {worst} vùng ở giữa ({worstTxt})");
         if (worst > WorldMap.MaxBetween) { Console.WriteLine($"[FAIL] Có cặp vùng phải đi qua hơn {WorldMap.MaxBetween} vùng"); _failures++; }
-        Console.WriteLine($"  Trung tâm: {string.Join(", ", world.hubs.Select(h => $"vùng {h} (nới {world.Weight(h) - IslandProgression.Radius(h):0} m)"))}");
+        Console.WriteLine($"  Quảng trường: bán kính {world.Weight(WorldMap.Plaza):0.#} m. Bán kính khu chơi: vùng 1 {IslandProgression.Radius(1):0.#} m -> vùng {world.count} {IslandProgression.Radius(world.count):0.#} m");
+        foreach (var k in world.pos.Keys.OrderBy(k => k))
+        {
+            var ext = world.CellExtent(k, 72, 2f);
+            double area = ext.Sum(e => 0.5 * e * e * 2 * Math.PI / ext.Length);
+            Console.WriteLine($"    {(k == 0 ? "Quảng trường" : "Vùng " + k),-13} diện tích ~{area / 1000:0.0}k m², cổng: {string.Join(" ", world.LinksOf(k).Select(l => l.Other(k)).OrderBy(x => x))}");
+        }
         Console.WriteLine("  Vùng giáp nhau: " + string.Join(" ", world.pos.Keys.Select(k => $"{k}:[{string.Join(",", world.AdjacentOf(k))}]")));
         foreach (var a in world.pos.Keys)
             foreach (var b in world.pos.Keys.Where(b => b > a))
-                if (world.pos[a].Dist(world.pos[b]) < IslandProgression.Radius(a) + IslandProgression.Radius(b) + WorldMap.ShoreGap * 2f + 4f) { Console.WriteLine($"[FAIL] Đảo {a} chạm đảo {b}"); _failures++; }
+                if (world.pos[a].Dist(world.pos[b]) < world.Weight(a) + world.Weight(b) + WorldMap.ShoreGap * 2f + 4f) { Console.WriteLine($"[FAIL] Đảo {a} chạm đảo {b}"); _failures++; }
         foreach (var isl in db.islands.islands)
         {
             var plan = IslandProgression.Build(db, isl.island_id);
@@ -250,8 +256,9 @@ internal static class Program
                 island = isl.island_id, name = isl.name, plan.radius, plan.regenRadius, plan.pathWidth,
                 start = new[] { plan.start.x, plan.start.z }, gate = new[] { plan.gate.x, plan.gate.z },
                 path = plan.path.Select(q => new[] { q.x, q.z }), spurs = plan.spurs.Select(sp => sp.Select(q => new[] { q.x, q.z })),
+                plaza = world.HasPlaza ? new[] { world.pos[0].x, world.pos[0].z, world.Weight(0) } : null,
                 world = new[] { world.pos[isl.island_id].x, world.pos[isl.island_id].z }, landPad = WorldMap.LandPad, weight = world.Weight(isl.island_id), ring = world.ring,
-                links = world.LinksOf(isl.island_id).Where(l => l.a == isl.island_id).Select(l => new { to = l.b, l.shortcut, l.loop }),
+                links = world.LinksOf(isl.island_id).Where(l => l.a == isl.island_id || l.a == WorldMap.Plaza).Select(l => new { to = l.Other(isl.island_id), l.shortcut, l.loop }),
                 chests = plan.chestSpots.Select(q => new[] { q.x, q.z }),
                 camps = plan.camps.Select(c => new { c.title, mob = c.mob.name, role = c.mob.role.ToString(), c.quota, c.radius, center = new[] { c.center.x, c.center.z } })
             });

@@ -174,7 +174,7 @@ namespace ButcherHero.Playtest.Rpg
                 if (sp.z < 0 || sp.x < -300 || sp.x > Screen.width + 300 || sp.y < -100 || sp.y > Screen.height + 100) continue;
                 var nx = database.islands.GetIsland(b.link.b);
                 string need = b.link.UnlockText;
-                if (b.link.b == b.link.a + 1 && b.link.a == _builtIsland && _plan != null && _plan.camps.Count > 0)
+                if (b.link.main && b.link.b - 1 == _builtIsland && _plan != null && _plan.camps.Count > 0)
                 {
                     int done = 0;
                     for (int i = 0; i < _plan.camps.Count; i++) if (_sim.CampDone(i)) done++;
@@ -183,7 +183,7 @@ namespace ButcherHero.Playtest.Rpg
                 var old = _small.fontSize;
                 _small.fontSize = Mathf.RoundToInt(16 * s);
                 Shadow(new Rect(sp.x - 180 * s, Screen.height - sp.y - 50 * s, 360 * s, 70 * s),
-                    $"<b><color=#FFD54F>[KHÓA]</color> {(b.link.shortcut || b.link.loop ? "Cổng tắt" : "Cổng")} sang vùng {b.link.b}: {nx?.name}</b>\n<size={Mathf.RoundToInt(13 * s)}>{need}</size>", _small, TextAnchor.MiddleCenter);
+                    $"<b><color=#FFD54F>[KHÓA]</color> {(b.link.main ? "Cổng" : "Cổng tắt")} sang vùng {b.link.b}: {nx?.name}</b>\n<size={Mathf.RoundToInt(13 * s)}>{need}</size>", _small, TextAnchor.MiddleCenter);
                 _small.fontSize = old;
             }
             // vòng hồi quái ở spawner trống
@@ -555,7 +555,7 @@ namespace ButcherHero.Playtest.Rpg
             foreach (var kv in w.pos)
             {
                 var m = M(kv.Value);
-                float rad = IslandProgression.Radius(kv.Key) * k;
+                float rad = (kv.Key == WorldMap.Plaza ? w.Weight(kv.Key) : IslandProgression.Radius(kv.Key)) * k;
                 bool un = kv.Key <= unlocked, here = kv.Key == _sim.Save.currentIsland;
                 GUI.color = un ? RpgArt.Biome(kv.Key).ground : new Color(0.3f, 0.33f, 0.35f);
                 GUI.DrawTexture(new Rect(m.x - rad, m.y - rad, rad * 2, rad * 2), _circle);
@@ -567,7 +567,7 @@ namespace ButcherHero.Playtest.Rpg
                 GUI.color = Color.white;
                 var al = _small.alignment;
                 _small.alignment = TextAnchor.MiddleCenter;
-                GUI.Label(new Rect(m.x - 40, m.y - (here ? 26 : 12), 80, 24), $"<b>{kv.Key}</b>", _small);
+                GUI.Label(new Rect(m.x - 40, m.y - (here ? 26 : 12), 80, 24), kv.Key == WorldMap.Plaza ? "<b>TT</b>" : $"<b>{kv.Key}</b>", _small);
                 _small.alignment = al;
             }
             GUI.color = old;

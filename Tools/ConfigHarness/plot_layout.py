@@ -68,16 +68,22 @@ BIOME = ["#6DBE45", "#C9955B", "#E8F3FA", "#E3C27A", "#9ED36A", "#F6B6D2", "#E9D
 
 
 def world(src, dst):
-    """Lục địa: tô màu từng vùng biome (Voronoi có trọng số như WorldMap), ranh giới, cổng, biển ở rìa."""
+    """Lục địa: vùng biome (Voronoi có trọng số như WorldMap), quảng trường giữa, kênh nước ở ranh giới, eo đất ở cổng."""
     import numpy as np
     data = json.load(open(src, encoding="utf-8"))
     pad = data[0].get("landPad", 12)
+    plaza = data[0].get("plaza")
     ids = [i["island"] for i in data]
-    byid0 = {i["island"]: i for i in data}
-    C = np.array([i["world"] for i in data], dtype=float)
-    R = np.array([i.get("weight", i["radius"]) for i in data], dtype=float)
-    minx, maxx = C[:, 0].min() - 80, C[:, 0].max() + 80
-    minz, maxz = C[:, 1].min() - 80, C[:, 1].max() + 80
+    byid = {i["island"]: i for i in data}
+    cen = {i["island"]: i["world"] for i in data}
+    wt = {i["island"]: i.get("weight", i["radius"]) for i in data}
+    if plaza:
+        cen[0] = plaza[:2]; wt[0] = plaza[2]
+    keys = sorted(cen)
+    C = np.array([cen[k] for k in keys], dtype=float)
+    Wt = np.array([wt[k] for k in keys], dtype=float)
+    minx, maxx = C[:, 0].min() - 90, C[:, 0].max() + 90
+    minz, maxz = C[:, 1].min() - 90, C[:, 1].max() + 90
     W = 1500
     k = W / (maxx - minx)
     H = int((maxz - minz) * k)
@@ -85,28 +91,41 @@ def world(src, dst):
     zs = maxz - (np.arange(H) + 0.5) / k
     X, Z = np.meshgrid(xs, zs)
     D = np.sqrt((X[None] - C[:, 0, None, None]) ** 2 + (Z[None] - C[:, 1, None, None]) ** 2)
-    F = D - R[:, None, None]
-    reg = F.argmin(0)
-    Fs = np.sort(F, 0)
+    F = D - Wt[:, None, None]
+    order = np.argsort(F, 0)
+    r1, r2 = order[0], order[1]
+    Fs = np.take_along_axis(F, order[:2], 0)
     ang = np.arctan2(Z[None] - C[:, 1, None, None], X[None] - C[:, 0, None, None])
-    idv = np.array(ids, dtype=float)[:, None, None]
-    coast = R[:, None, None] + pad + 0.6 + 0.9 * np.sin(ang * 3 + idv) + 0.5 * np.sin(ang * 7 + idv * 1.7)
+    kv = np.array(keys, dtype=float)[:, None, None]
+    coast = Wt[:, None, None] + pad + 0.6 + 0.9 * np.sin(ang * 3 + kv) + 0.5 * np.sin(ang * 7 + kv * 1.7)
     land = (D - coast).min(0)
-    # lõi trong vành ngoài
     ring = data[0].get("ring") or ids
-    poly = np.array([byid0[k]["world"] for k in ring], dtype=float)
+    poly = np.array([cen[r] for r in ring], dtype=float)
     inside = np.zeros_like(X, dtype=bool)
-    n = len(poly)
-    for i in range(n):
+    for i in range(len(poly)):
         a, b = poly[i], poly[i - 1]
-        cond = ((a[1] > Z) != (b[1] > Z)) & (X < (b[0] - a[0]) * (Z - a[1]) / (b[1] - a[1] + 1e-9) + a[0])
-        inside ^= cond
+        inside ^= ((a[1] > Z) != (b[1] > Z)) & (X < (b[0] - a[0]) * (Z - a[1]) / (b[1] - a[1] + 1e-9) + a[0])
     land = np.where(inside, np.minimum(land, -24), land)
-    cols = np.array([[int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)] for h in BIOME], dtype=float)
-    img = cols[np.array([ids.index(i) for i in ids])][reg]
-    border = (Fs[1] - Fs[0]) < 0.9
-    img[border] = [40, 30, 25]
-    img[land > 0] = [20, 70, 105]
+    # kênh nước ở ranh giới, trừ eo đất ở cổng
+    links = set()
+    for isl in data:
+        for l in isl["links"]:
+            links.add((min(isl["island"], l["to"]), max(isl["island"], l["to"])))
+    chan = (Fs[1] - Fs[0]) * 0.5 < 2.6
+    neck = np.zeros_like(chan)
+    for (a, b) in links:
+        ia, ib = keys.index(a), keys.index(b)
+        A, B = C[ia], C[ib]
+        d = (B - A) / np.linalg.norm(B - A)
+        lat = np.abs((X - A[0]) * d[1] - (Z - A[1]) * d[0])
+        pair = ((r1 == ia) & (r2 == ib)) | ((r1 == ib) & (r2 == ia))
+        neck |= pair & (lat < 4.8)
+    water = (land > 0) | (chan & ~neck)
+    cols = {k2: [int(BIOME[(k2 - 1) % len(BIOME)][j:j + 2], 16) for j in (1, 3, 5)] for k2 in keys if k2 > 0}
+    cols[0] = [190, 182, 160]
+    pal = np.array([cols[k2] for k2 in keys], dtype=float)
+    img = pal[r1]
+    img[water] = [20, 70, 105]
     im = Image.fromarray(img.astype("uint8"), "RGB")
     d = ImageDraw.Draw(im)
     try:
@@ -117,7 +136,6 @@ def world(src, dst):
     def P(x, z):
         return ((x - minx) * k, (maxz - z) * k)
 
-    byid = {i["island"]: i for i in data}
     for isl in data:
         wx, wz = isl["world"]
         for sp in isl["spurs"] + [isl["path"]]:
@@ -126,17 +144,22 @@ def world(src, dst):
             cx, cy = P(wx + c["center"][0], wz + c["center"][1])
             r = c["radius"] * k
             d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=ROLE_COLOR.get(c["role"], (255, 255, 255)), outline=(0, 0, 0))
-        for l in isl["links"]:
-            o = byid[l["to"]]
-            ax, az = isl["world"]; bx, bz = o["world"]
-            Dd = math.hypot(bx - ax, bz - az)
-            u = (Dd + isl.get("weight", isl["radius"]) - o.get("weight", o["radius"])) / 2
-            gx, gy = P(ax + (bx - ax) / Dd * u, az + (bz - az) / Dd * u)
-            col = (255, 120, 220) if l["shortcut"] else (120, 220, 255) if l["loop"] else (255, 230, 80)
-            d.rectangle([gx - 7, gy - 7, gx + 7, gy + 7], fill=col, outline=(0, 0, 0))
-        x, y = P(wx, wz)
-        d.text((x - 40, y - 8), f'{isl["island"]}. {isl["name"]}', fill=(255, 255, 255), font=font, stroke_width=2, stroke_fill=(0, 0, 0))
-    d.text((10, 6), "Vùng biome (màu đất), viền nâu = tường ranh giới; vuông vàng = cổng chính, xanh = cổng khép vòng, hồng = đường tắt",
+        gx, gy = P(wx + isl["gate"][0], wz + isl["gate"][1])
+        d.rectangle([gx - 5, gy - 5, gx + 5, gy + 5], fill=(230, 50, 50))
+    for (a, b) in links:
+        A, B = np.array(cen[a]), np.array(cen[b])
+        Dd = np.linalg.norm(B - A)
+        u = (Dd + wt[a] - wt[b]) / 2
+        g = A + (B - A) / Dd * u
+        main = b == a + 1 or (a == 0)
+        col = (255, 230, 80) if main else (255, 120, 220)
+        x, y = P(*g)
+        d.rectangle([x - 7, y - 7, x + 7, y + 7], fill=col, outline=(0, 0, 0))
+    for k2 in keys:
+        x, y = P(*cen[k2])
+        name = "Quảng trường" if k2 == 0 else f'{k2}. {byid[k2]["name"]}'
+        d.text((x - 40, y - 8), name, fill=(255, 255, 255), font=font, stroke_width=2, stroke_fill=(0, 0, 0))
+    d.text((10, 6), "Vùng biome to dần ra ngoài; nước = biển + kênh ranh giới; vuông vàng = cổng mở khóa chính, hồng = cổng tắt; đỏ = Cổng Boss",
            fill=(255, 255, 255), font=font, stroke_width=2, stroke_fill=(0, 0, 0))
     im.save(dst)
 
