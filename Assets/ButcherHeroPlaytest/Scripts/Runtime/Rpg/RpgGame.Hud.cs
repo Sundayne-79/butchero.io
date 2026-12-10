@@ -166,11 +166,11 @@ namespace ButcherHero.Playtest.Rpg
                 float bw = 80f * s, bh = 10f * s;
                 Bar(new Rect(sp.x - bw / 2, Screen.height - sp.y, bw, bh), (float)(_sim.HeroHp / _sim.Stats.maxHp), new Color(0.3f, 0.9f, 0.4f));
             }
-            // biển khóa trên cổng các cầu đang khóa
-            foreach (var b in _bridges)
+            // biển khóa trên các cổng đang khóa
+            foreach (var b in _borders)
             {
-                if (b.open || b.root == null) continue;
-                var sp = _cam.WorldToScreenPoint(b.root.TransformPoint(new Vector3(0, 4.6f, b.gateZ)));
+                if (b.link == null || b.open || b.gate == null) continue;
+                var sp = _cam.WorldToScreenPoint(b.gate.position + Vector3.up * 4.6f);
                 if (sp.z < 0 || sp.x < -300 || sp.x > Screen.width + 300 || sp.y < -100 || sp.y > Screen.height + 100) continue;
                 var nx = database.islands.GetIsland(b.link.b);
                 string need = b.link.UnlockText;
@@ -183,7 +183,7 @@ namespace ButcherHero.Playtest.Rpg
                 var old = _small.fontSize;
                 _small.fontSize = Mathf.RoundToInt(16 * s);
                 Shadow(new Rect(sp.x - 180 * s, Screen.height - sp.y - 50 * s, 360 * s, 70 * s),
-                    $"<b><color=#FFD54F>[KHÓA]</color> {(b.link.shortcut || b.link.loop ? "Đường tắt" : "Cầu")} sang đảo {b.link.b}: {nx?.name}</b>\n<size={Mathf.RoundToInt(13 * s)}>{need}</size>", _small, TextAnchor.MiddleCenter);
+                    $"<b><color=#FFD54F>[KHÓA]</color> {(b.link.shortcut || b.link.loop ? "Cổng tắt" : "Cổng")} sang vùng {b.link.b}: {nx?.name}</b>\n<size={Mathf.RoundToInt(13 * s)}>{need}</size>", _small, TextAnchor.MiddleCenter);
                 _small.fontSize = old;
             }
             // vòng hồi quái ở spawner trống
@@ -395,7 +395,7 @@ namespace ButcherHero.Playtest.Rpg
         private void DrawBanner(float w, float h)
         {
             if (_bannerTime <= 0f || string.IsNullOrEmpty(_banner)) return;
-            var r = new Rect(w * 0.1f, h * 0.3f, w * 0.8f, 60);
+            var r = new Rect(w * 0.1f, h * 0.3f, w * 0.8f, 60 + 34 * _banner.Count(ch => ch == '\n'));
             var old = GUI.color;
             GUI.color = new Color(1, 1, 1, Mathf.Clamp01(_bannerTime * 2f));
             Fill(r, new Color(0, 0, 0, 0.5f));

@@ -156,11 +156,56 @@ internal static class Program
         foreach (var l in world.links)
         {
             float len = world.pos[l.a].Dist(world.pos[l.b]) - IslandProgression.Radius(l.a) - IslandProgression.Radius(l.b);
-            Console.WriteLine($"  Cầu {l.a,2} - {l.b,2}: dài {len:0.#} m{(l.shortcut ? " (đường tắt)" : l.loop ? " (khép vòng)" : "")} | {l.UnlockText}");
-            if (len < WorldMap.ShoreGap * 2f + 4f) { Console.WriteLine($"[FAIL] Cầu {l.a}-{l.b} quá ngắn"); _failures++; }
-            if (len > 60f) { Console.WriteLine($"[FAIL] Cầu {l.a}-{l.b} quá dài"); _failures++; }
-            if (!world.SegmentClear(l.a, l.b)) { Console.WriteLine($"[FAIL] Cầu {l.a}-{l.b} cắt qua đảo khác"); _failures++; }
+            var ps = world.Passage(l.a, l.b);
+            float land = world.LandMetric(ps.x, ps.z);
+            int reg = world.RegionAt(ps.x, ps.z, out float f1, out int sec, out float f2);
+            Console.WriteLine($"  Cổng {l.a,2} - {l.b,2}: 2 khu chơi cách {len:0.#} m, cổng sâu trong đất {-land:0.#} m{(l.shortcut ? " (đường tắt)" : l.loop ? " (khép vòng)" : "")} | {l.UnlockText}");
+            if (!world.Adjacent(l.a, l.b)) { Console.WriteLine($"[FAIL] Vùng {l.a} và {l.b} không giáp nhau"); _failures++; }
+            if (land > -3f) { Console.WriteLine($"[FAIL] Cổng {l.a}-{l.b} sát biển"); _failures++; }
+            if (!((reg == l.a && sec == l.b) || (reg == l.b && sec == l.a))) { Console.WriteLine($"[FAIL] Cổng {l.a}-{l.b} bị vùng {reg} che"); _failures++; }
+            if (!world.SegmentClear(l.a, l.b)) { Console.WriteLine($"[FAIL] Lối {l.a}-{l.b} cắt qua khu chơi khác"); _failures++; }
         }
+        // loang theo luật đi lại của bản 3D (Walkable): mở hết -> tới được mọi vùng; chỉ mở vùng 1 -> không ra khỏi vùng 1
+        foreach (int unlocked in new[] { world.count, 1 })
+        {
+            const float st = 1.2f;
+            float minx = world.pos.Values.Min(q => q.x) - 70, minz = world.pos.Values.Min(q => q.z) - 70;
+            int nx = (int)((world.pos.Values.Max(q => q.x) + 70 - minx) / st), nz = (int)((world.pos.Values.Max(q => q.z) + 70 - minz) / st);
+            var reg = new int[nx, nz];
+            for (int i = 0; i < nx; i++)
+                for (int j = 0; j < nz; j++)
+                {
+                    float x = minx + i * st, z = minz + j * st;
+                    reg[i, j] = world.LandMetric(x, z) > -1.2f ? 0 : world.RegionAt(x, z);
+                }
+            var seen = new bool[nx, nz];
+            var q = new Queue<(int, int)>();
+            var c1 = world.pos[1];
+            int si = (int)((c1.x - minx) / st), sj = (int)((c1.z - minz) / st);
+            seen[si, sj] = true; q.Enqueue((si, sj));
+            var reached = new HashSet<int>();
+            while (q.Count > 0)
+            {
+                var (i, j) = q.Dequeue();
+                reached.Add(reg[i, j]);
+                foreach (var (di, dj) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                {
+                    int a = i + di, b = j + dj;
+                    if (a < 0 || b < 0 || a >= nx || b >= nz || seen[a, b] || reg[a, b] == 0) continue;
+                    if (reg[a, b] != reg[i, j])
+                    {
+                        var l = world.Link(reg[i, j], reg[a, b]);
+                        if (l == null || !l.IsOpen(unlocked) || world.PassageLateral(reg[i, j], reg[a, b], minx + a * st, minz + b * st) > WorldMap.PassHalfWidth - 0.45f) continue;
+                    }
+                    seen[a, b] = true; q.Enqueue((a, b));
+                }
+            }
+            reached.Remove(0);
+            Console.WriteLine($"  Đi bộ (mở {unlocked} vùng): tới được {reached.Count} vùng [{string.Join(",", reached.OrderBy(x => x))}]");
+            if (unlocked == world.count && reached.Count != world.count) { Console.WriteLine("[FAIL] Có vùng không đi tới được qua cổng"); _failures++; }
+            if (unlocked == 1 && reached.Count != 1) { Console.WriteLine("[FAIL] Lọt khỏi vùng 1 khi cổng còn khóa"); _failures++; }
+        }
+        Console.WriteLine("  Vùng giáp nhau: " + string.Join(" ", world.pos.Keys.Select(k => $"{k}:[{string.Join(",", world.AdjacentOf(k))}]")));
         foreach (var a in world.pos.Keys)
             foreach (var b in world.pos.Keys.Where(b => b > a))
                 if (world.pos[a].Dist(world.pos[b]) < IslandProgression.Radius(a) + IslandProgression.Radius(b) + WorldMap.ShoreGap * 2f + 4f) { Console.WriteLine($"[FAIL] Đảo {a} chạm đảo {b}"); _failures++; }
@@ -169,6 +214,14 @@ internal static class Program
             var plan = IslandProgression.Build(db, isl.island_id);
             string camps = string.Join(" | ", plan.camps.Select(c => $"{c.mob.role}:{c.mob.name} x{c.quota} ({c.spawners}sp, HP {PlaytestSimulation.Fmt(c.mob.hp)})"));
             Console.WriteLine($"  Đảo {isl.island_id,2} R{plan.radius:0.#} rương {plan.chestSpots.Count}/{isl.hidden_chests}: {camps}");
+            {
+                var cw = world.pos[isl.island_id];
+                var pts = new List<P2> { plan.start, plan.gate };
+                pts.AddRange(plan.camps.Select(c => c.center)); pts.AddRange(plan.chestSpots); pts.AddRange(plan.path);
+                foreach (var q in pts)
+                    if (world.RegionAt(cw.x + q.x, cw.z + q.z) != isl.island_id || world.LandMetric(cw.x + q.x, cw.z + q.z) > -2f)
+                    { Console.WriteLine($"[FAIL] Vùng {isl.island_id}: điểm ({q.x:0},{q.z:0}) nằm ngoài ô đất của vùng"); _failures++; break; }
+            }
             var bc = IslandProgression.BossCounter(db, isl);
             Console.WriteLine($"      khắc chế: {string.Join(" | ", plan.camps.Select(c => $"{c.mob.name} yếu {c.mob.counter.WeakText} kháng {c.mob.counter.ResistText}{(c.mob.counter.fromSheet ? "*" : "")}"))}");
             Console.WriteLine($"      Boss {IslandProgression.BossName(db, isl)}: vũ khí {(bc.damageType.Length > 0 ? bc.damageType : "-")}, yếu {bc.WeakText}, kháng {bc.ResistText}");
@@ -184,7 +237,7 @@ internal static class Program
                 island = isl.island_id, name = isl.name, plan.radius, plan.regenRadius, plan.pathWidth,
                 start = new[] { plan.start.x, plan.start.z }, gate = new[] { plan.gate.x, plan.gate.z },
                 path = plan.path.Select(q => new[] { q.x, q.z }), spurs = plan.spurs.Select(sp => sp.Select(q => new[] { q.x, q.z })),
-                world = new[] { world.pos[isl.island_id].x, world.pos[isl.island_id].z },
+                world = new[] { world.pos[isl.island_id].x, world.pos[isl.island_id].z }, landPad = WorldMap.LandPad,
                 links = world.LinksOf(isl.island_id).Where(l => l.a == isl.island_id).Select(l => new { to = l.b, l.shortcut, l.loop }),
                 chests = plan.chestSpots.Select(q => new[] { q.x, q.z }),
                 camps = plan.camps.Select(c => new { c.title, mob = c.mob.name, role = c.mob.role.ToString(), c.quota, c.radius, center = new[] { c.center.x, c.center.z } })

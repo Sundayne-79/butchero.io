@@ -63,49 +63,80 @@ def main(src, dst):
 
 
 
+BIOME = ["#6DBE45", "#C9955B", "#E8F3FA", "#E3C27A", "#9ED36A", "#F6B6D2", "#E9D59A", "#6E5A8A", "#3B2F2F",
+         "#5E6B6E", "#4F5B4A", "#5FA89A", "#7C8590", "#D9C27A", "#4A2A2A", "#1F3A33", "#3A1F2A"]
+
+
 def world(src, dst):
-    """Bản đồ thế giới: tâm đảo, cầu chính, cầu khép vòng, đường tắt (vẽ cả đường mòn/bãi trong từng đảo)."""
+    """Lục địa: tô màu từng vùng biome (Voronoi có trọng số như WorldMap), ranh giới, cổng, biển ở rìa."""
+    import numpy as np
     data = json.load(open(src, encoding="utf-8"))
-    xs = [i["world"][0] for i in data]
-    zs = [i["world"][1] for i in data]
-    pad = 60
-    minx, maxx, minz, maxz = min(xs) - pad, max(xs) + pad, min(zs) - pad, max(zs) + pad
-    k = 1500 / (maxx - minx)
-    W, H = int((maxx - minx) * k), int((maxz - minz) * k) + 30
-    img = Image.new("RGB", (W, H), (20, 60, 90))
-    d = ImageDraw.Draw(img)
+    pad = data[0].get("landPad", 12)
+    ids = [i["island"] for i in data]
+    C = np.array([i["world"] for i in data], dtype=float)
+    R = np.array([i["radius"] for i in data], dtype=float)
+    minx, maxx = C[:, 0].min() - 80, C[:, 0].max() + 80
+    minz, maxz = C[:, 1].min() - 80, C[:, 1].max() + 80
+    W = 1500
+    k = W / (maxx - minx)
+    H = int((maxz - minz) * k)
+    xs = minx + (np.arange(W) + 0.5) / k
+    zs = maxz - (np.arange(H) + 0.5) / k
+    X, Z = np.meshgrid(xs, zs)
+    D = np.sqrt((X[None] - C[:, 0, None, None]) ** 2 + (Z[None] - C[:, 1, None, None]) ** 2)
+    F = D - R[:, None, None]
+    reg = F.argmin(0)
+    Fs = np.sort(F, 0)
+    ang = np.arctan2(Z[None] - C[:, 1, None, None], X[None] - C[:, 0, None, None])
+    idv = np.array(ids, dtype=float)[:, None, None]
+    coast = R[:, None, None] + pad + 0.6 + 0.9 * np.sin(ang * 3 + idv) + 0.5 * np.sin(ang * 7 + idv * 1.7)
+    land = (D - coast).min(0)
+    # lõi trong vòng chính
+    poly = C
+    inside = np.zeros_like(X, dtype=bool)
+    n = len(poly)
+    for i in range(n):
+        a, b = poly[i], poly[i - 1]
+        cond = ((a[1] > Z) != (b[1] > Z)) & (X < (b[0] - a[0]) * (Z - a[1]) / (b[1] - a[1] + 1e-9) + a[0])
+        inside ^= cond
+    land = np.where(inside, np.minimum(land, -24), land)
+    cols = np.array([[int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16)] for h in BIOME], dtype=float)
+    img = cols[np.array([ids.index(i) for i in ids])][reg]
+    border = (Fs[1] - Fs[0]) < 0.9
+    img[border] = [40, 30, 25]
+    img[land > 0] = [20, 70, 105]
+    im = Image.fromarray(img.astype("uint8"), "RGB")
+    d = ImageDraw.Draw(im)
     try:
         font = ImageFont.truetype("DejaVuSans.ttf", 15)
     except OSError:
         font = ImageFont.load_default()
 
     def P(x, z):
-        return ((x - minx) * k, (maxz - z) * k + 30)
+        return ((x - minx) * k, (maxz - z) * k)
 
     byid = {i["island"]: i for i in data}
     for isl in data:
-        for l in isl["links"]:
-            o = byid[l["to"]]
-            col = (255, 120, 220) if l["shortcut"] else (120, 220, 255) if l["loop"] else (170, 120, 70)
-            d.line([P(*isl["world"]), P(*o["world"])], fill=col, width=max(3, int(4.8 * k)))
-    for isl in data:
         wx, wz = isl["world"]
-        R = isl["radius"]
-        x, y = P(wx, wz)
-        d.ellipse([x - (R + 2.2) * k, y - (R + 2.2) * k, x + (R + 2.2) * k, y + (R + 2.2) * k], fill=(64, 120, 70))
         for sp in isl["spurs"] + [isl["path"]]:
             d.line([P(wx + p[0], wz + p[1]) for p in sp], fill=(196, 160, 104), width=max(2, int(isl["pathWidth"] * k)))
         for c in isl["camps"]:
             cx, cy = P(wx + c["center"][0], wz + c["center"][1])
             r = c["radius"] * k
-            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=ROLE_COLOR.get(c["role"], (255, 255, 255)))
-        sx, sy = P(wx + isl["start"][0], wz + isl["start"][1])
-        d.ellipse([sx - 4, sy - 4, sx + 4, sy + 4], fill=(90, 255, 140))
-        gx, gy = P(wx + isl["gate"][0], wz + isl["gate"][1])
-        d.rectangle([gx - 5, gy - 5, gx + 5, gy + 5], fill=(230, 50, 50))
-        d.text((x - 30, y - 8), f'{isl["island"]}. {isl["name"]}', fill=(255, 255, 255), font=font)
-    d.text((10, 6), "Nâu = cầu chính (mở khi hạ Gate Boss), xanh = cầu khép vòng, hồng = đường tắt; xanh lá = hồi máu, đỏ = Cổng Boss", fill=(255, 255, 255), font=font)
-    img.save(dst)
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=ROLE_COLOR.get(c["role"], (255, 255, 255)), outline=(0, 0, 0))
+        for l in isl["links"]:
+            o = byid[l["to"]]
+            ax, az = isl["world"]; bx, bz = o["world"]
+            Dd = math.hypot(bx - ax, bz - az)
+            u = (Dd + isl["radius"] - o["radius"]) / 2
+            gx, gy = P(ax + (bx - ax) / Dd * u, az + (bz - az) / Dd * u)
+            col = (255, 120, 220) if l["shortcut"] else (120, 220, 255) if l["loop"] else (255, 230, 80)
+            d.rectangle([gx - 7, gy - 7, gx + 7, gy + 7], fill=col, outline=(0, 0, 0))
+        x, y = P(wx, wz)
+        d.text((x - 40, y - 8), f'{isl["island"]}. {isl["name"]}', fill=(255, 255, 255), font=font, stroke_width=2, stroke_fill=(0, 0, 0))
+    d.text((10, 6), "Vùng biome (màu đất), viền nâu = tường ranh giới; vuông vàng = cổng chính, xanh = cổng khép vòng, hồng = đường tắt",
+           fill=(255, 255, 255), font=font, stroke_width=2, stroke_fill=(0, 0, 0))
+    im.save(dst)
 
 
 if __name__ == "__main__":

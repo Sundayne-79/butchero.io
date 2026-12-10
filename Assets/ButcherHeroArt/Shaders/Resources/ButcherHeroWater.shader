@@ -11,6 +11,9 @@ Shader "ButcherHero/Water"
         _IslB ("Neighbor Island B", Vector) = (0,0,0,0)
         _IslC ("Neighbor Island C", Vector) = (0,0,0,0)
         _IslD ("Neighbor Island D", Vector) = (0,0,0,0)
+        _IslE ("Neighbor Island E", Vector) = (0,0,0,0)
+        _IslF ("Neighbor Island F", Vector) = (0,0,0,0)
+        _IslG ("Neighbor Island G", Vector) = (0,0,0,0)
         _ShoreWidth ("Shallow Width", Float) = 9
         _WaveHeight ("Wave Height", Float) = 0.12
         _Seed ("Seed", Float) = 0
@@ -32,7 +35,7 @@ Shader "ButcherHero/Water"
             float _BH_LookSet, _BH_Exposure, _BH_Sparkle;
             float _IslandRadius, _ShoreWidth, _WaveHeight, _Seed;
             // đảo kề (chuỗi đảo nối cầu): xy = tâm (x, z), z = bán kính, w = seed; z = 0 là không có
-            float4 _IslB, _IslC, _IslD;
+            float4 _IslB, _IslC, _IslD, _IslE, _IslF, _IslG;
 
             struct appdata { float4 vertex : POSITION; };
             struct v2f { float4 pos : SV_POSITION; float3 wp : TEXCOORD0; UNITY_FOG_COORDS(1) };
@@ -54,7 +57,7 @@ Shader "ButcherHero/Water"
                 if (dn < d) { d = dn; ang = a; }
             }
 
-            // khoảng cách ra biển tính từ bờ đảo gần nhất (đảo hiện tại ở gốc + tối đa 3 đảo kề trên bản đồ vòng)
+            // khoảng cách ra biển tính từ bờ lục địa gần nhất (vùng hiện tại ở gốc + tối đa 6 vùng giáp)
             float shoreDist(float2 p, out float ang)
             {
                 ang = atan2(p.y, p.x);
@@ -62,6 +65,9 @@ Shader "ButcherHero/Water"
                 nearIsl(p, _IslB, d, ang);
                 nearIsl(p, _IslC, d, ang);
                 nearIsl(p, _IslD, d, ang);
+                nearIsl(p, _IslE, d, ang);
+                nearIsl(p, _IslF, d, ang);
+                nearIsl(p, _IslG, d, ang);
                 return d;
             }
 

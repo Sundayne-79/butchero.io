@@ -321,6 +321,28 @@ namespace ButcherHero.Playtest.Rpg
             return t != null ? t.gameObject : null;
         }
 
+        private static bool Blocking(string m) =>
+            m.Contains("Tree") || m.Contains("Stone") || m.Contains("rubble") || m.Contains("wall") || m.Contains("pillar") ||
+            m.Contains("column") || m.Contains("trunk") || m.Contains("Mushroom") || m.Contains("crates") || m.Contains("barrel_large") || m.Contains("spikes");
+
+        /// <summary>
+        /// Vật chắn ranh giới vùng (tường cây/đá/tường đổ theo biome): to hơn decor thường, luôn có collider.
+        /// Ranh giới 2 vùng xen kẽ vật của cả 2 biome để thấy rõ chỗ chuyển môi trường.
+        /// </summary>
+        public static Transform BuildBarrierModel(BiomeStyle b, Transform parent, Vector3 pos, System.Random rng)
+        {
+            if (!RpgModels.Available) return null;
+            var set = DecorSet(b.decorKind);
+            var list = new List<DecorPick>();
+            foreach (var p in set) if (Blocking(p.model) && RpgModels.Has(p.model)) list.Add(p);
+            if (list.Count == 0) foreach (var m in new[] { "n_Stone_01", "n_Stone_02", "n_Stone_03" }) if (RpgModels.Has(m)) list.Add(new DecorPick(m, 1f));
+            if (list.Count == 0) return null;
+            var pick = list[rng.Next(list.Count)];
+            float h = RpgModels.NativeHeight(pick.model) * pick.scale * (1.25f + (float)rng.NextDouble() * 0.45f);
+            var d = new RpgPlacedData { model = pick.model, group = RpgPlaced.GroupDecor, position = pos, rotationY = (float)rng.NextDouble() * 360f, height = h, scale = 1f, wind = pick.wind };
+            return PlaceModel(b, parent, d, null);
+        }
+
         /// <summary>Gió mặc định theo loại model (khi thêm vật mới bằng Map Editor).</summary>
         public static float DefaultWind(string model)
         {
