@@ -21,6 +21,33 @@ namespace ButcherHero.Playtest
         public float Length => (float)Math.Sqrt(x * x + z * z);
     }
 
+    /// <summary>
+    /// Khắc chế theo đặc điểm từng quái (07_enemies_bestiary: Damage Type / Weakness / Resistance).
+    /// Resistance theo 01_master_config: âm = yếu (Cut -50% -> nhận x1.5), dương = kháng (Smash +75% -> nhận x0.25);
+    /// hệ số sát thương = 1 - resistance (MasterConfigSO.GetCounterMultiplier), kẹp trong [0.1, 1.9] như ma trận khắc chế.
+    /// </summary>
+    public class EnemyCounter
+    {
+        public string damageType = "";   // vũ khí/kiểu đánh của quái ("" = sheet chưa ghi)
+        public string weakType = "", resistType = "";
+        public float weakRes, resistRes;
+        public bool fromSheet;           // true = lấy đúng dòng quái trong bestiary; false = suy từ Yếu/Kháng của đảo
+
+        public float ResFor(string weaponArchetype)
+        {
+            if (string.IsNullOrEmpty(weaponArchetype)) return 0f;
+            if (weakType.Length > 0 && weaponArchetype.StartsWith(weakType, StringComparison.OrdinalIgnoreCase)) return weakRes;
+            if (resistType.Length > 0 && weaponArchetype.StartsWith(resistType, StringComparison.OrdinalIgnoreCase)) return resistRes;
+            return 0f;
+        }
+
+        public float MultFor(string weaponArchetype) => Math.Max(0.1f, Math.Min(1.9f, 1f - ResFor(weaponArchetype)));
+
+        public static string Pct(float res) => (res > 0 ? "+" : "") + Math.Round(res * 100) + "%";
+        public string WeakText => weakType.Length > 0 ? $"{weakType} ({Pct(weakRes)})" : "-";
+        public string ResistText => resistType.Length > 0 ? $"{resistType} ({Pct(resistRes)})" : "-";
+    }
+
     public class PlanMob
     {
         public string name;
@@ -33,6 +60,7 @@ namespace ButcherHero.Playtest
         public float attackInterval;
         public float soulMult;
         public float keyChanceMult = 1f;
+        public EnemyCounter counter = new EnemyCounter();
         public string ArchetypeName => arch != null ? arch.name : "Standard Bruiser";
     }
 
@@ -61,6 +89,10 @@ namespace ButcherHero.Playtest
         public readonly List<P2> path = new List<P2>();
         public readonly List<CampPlan> camps = new List<CampPlan>();
         public readonly List<P2> chestSpots = new List<P2>();
+        /// <summary>Hướng (đơn vị) từ tâm đảo tới cầu vào (phía vòng hồi máu) và cầu ra (sau Cổng Boss).</summary>
+        public P2 inDir = new P2(0, -1), outDir = new P2(0, 1);
+        /// <summary>Lối nhánh: từ đường mòn ra mép đảo tới từng cây cầu (cầu vào, cầu ra, đường tắt).</summary>
+        public readonly List<List<P2>> spurs = new List<List<P2>>();
         public double recommendedDps;
         public string unlockText;
         public string questTitle;
@@ -71,10 +103,20 @@ namespace ButcherHero.Playtest
         /// <summary>Khoảng cách tới đường mòn (để tô màu đất và né đặt cây/đá).</summary>
         public float PathDistance(float x, float z)
         {
+            float best = PolyDistance(path, x, z);
+            foreach (var s in spurs) best = Math.Min(best, PolyDistance(s, x, z));
+            return best;
+        }
+
+        /// <summary>Khoảng cách tới đường mòn chính (không tính lối nhánh ra cầu).</summary>
+        public float MainPathDistance(float x, float z) => PolyDistance(path, x, z);
+
+        public static float PolyDistance(List<P2> line, float x, float z)
+        {
             float best = float.MaxValue;
-            for (int i = 0; i + 1 < path.Count; i++)
+            for (int i = 0; i + 1 < line.Count; i++)
             {
-                var a = path[i]; var b = path[i + 1];
+                var a = line[i]; var b = line[i + 1];
                 float dx = b.x - a.x, dz = b.z - a.z;
                 float len2 = dx * dx + dz * dz;
                 float t = len2 > 1e-6f ? Math.Max(0f, Math.Min(1f, ((x - a.x) * dx + (z - a.z) * dz) / len2)) : 0f;
@@ -94,6 +136,208 @@ namespace ButcherHero.Playtest
             foreach (var c in camps) if (p.Dist(c.center) < c.radius + 1.5f + margin) return true;
             foreach (var c in chestSpots) if (p.Dist(c) < 2f + margin) return true;
             return false;
+        }
+    }
+
+
+    /// <summary>Cầu nối 2 đảo trên bản đồ thế giới. a &lt; b; cổng khóa mở khi đã mở khóa đảo b.</summary>
+    public class WorldLink
+    {
+        public int a, b;
+        public bool shortcut;   // đường tắt nối 2 nhánh của vòng (không phải đường chính a -> a+1)
+        public bool loop;       // cầu khép vòng đảo cuối -> đảo 1
+        public bool IsOpen(int unlockedIsland) => unlockedIsland >= b;
+        public int Other(int id) => id == a ? b : a;
+        public string UnlockText => b == a + 1 ? $"Mở khi hạ Gate Boss đảo {a}" : $"Đường tắt: mở khi đã tới đảo {b}";
+    }
+
+    /// <summary>
+    /// Bản đồ thế giới dạng mê cung vòng: hàng trên đi về đông (đảo 1 -> giữa), vòng xuống hàng dưới đi về tây,
+    /// đảo cuối nối ngược về đảo 1 khép vòng; vài cầu tắt nối 2 hàng tạo lối rẽ. Toạ độ là tâm đảo (m), z hướng bắc.
+    /// </summary>
+    public class WorldMap
+    {
+        public const float ShoreGap = 2.2f;   // viền đảo nhô ra ngoài bán kính đi được (= EdgePad bản 3D)
+        public const float Water = 10f;       // khoảng nước dưới cầu chính
+        public readonly Dictionary<int, P2> pos = new Dictionary<int, P2>();
+        public readonly List<WorldLink> links = new List<WorldLink>();
+        public int count;
+
+        public IEnumerable<WorldLink> LinksOf(int id) => links.Where(l => l.a == id || l.b == id);
+        public WorldLink Link(int x, int y) => links.FirstOrDefault(l => (l.a == x && l.b == y) || (l.a == y && l.b == x));
+        public IEnumerable<int> Neighbors(int id) => LinksOf(id).Select(l => l.Other(id));
+        public int Prev(int id) => id > 1 ? id - 1 : (Link(1, count) != null ? count : 0);
+        public int Next(int id) => id < count ? id + 1 : (Link(1, count) != null ? 1 : 0);
+
+        public P2 Dir(int from, int to)
+        {
+            var a = pos[from]; var b = pos[to];
+            float l = a.Dist(b);
+            return l > 1e-4f ? new P2((b.x - a.x) / l, (b.z - a.z) / l) : new P2(0, 1);
+        }
+
+        /// <summary>Hướng cầu vào (từ đảo trước) / cầu ra (sang đảo sau). Không có đảo kề thì đối diện hướng còn lại.</summary>
+        public P2 InDir(int id)
+        {
+            int p = Prev(id);
+            if (p > 0 && pos.ContainsKey(p)) return Dir(id, p);
+            var o = OutDir(id); return new P2(-o.x, -o.z);
+        }
+
+        public P2 OutDir(int id)
+        {
+            int n = Next(id);
+            if (n > 0 && pos.ContainsKey(n)) return Dir(id, n);
+            int p = id > 1 ? id - 1 : 0;
+            if (p > 0 && pos.ContainsKey(p)) { var d = Dir(id, p); return new P2(-d.x, -d.z); }
+            return new P2(0, 1);
+        }
+
+        public IEnumerable<P2> ShortcutDirs(int id) => LinksOf(id).Where(l => l.shortcut).Select(l => Dir(id, l.Other(id)));
+
+        /// <summary>Khoảng cách tâm tối thiểu cho cầu chính giữa 2 đảo.</summary>
+        /// <summary>Số bước giữa 2 đảo khi đi theo vòng chính (theo chiều ngắn hơn).</summary>
+        public int LoopGap(int a, int b)
+        {
+            int d = Math.Abs(a - b);
+            return Link(1, count) != null ? Math.Min(d, count - d) : d;
+        }
+
+        public static float LinkDist(int a, int b) => IslandProgression.Radius(a) + IslandProgression.Radius(b) + ShoreGap * 2f + Water;
+
+        public static WorldMap Build(int n)
+        {
+            var w = new WorldMap { count = n };
+            if (n <= 0) return w;
+            const float zig = 9f;
+            if (n < 5)
+            {
+                // quá ít đảo cho 1 vòng: chuỗi zig-zag về đông
+                w.pos[1] = new P2(0, 0);
+                for (int k = 2; k <= n; k++) w.pos[k] = Step(w.pos[k - 1], k - 1, k, (k % 2 == 0 ? -zig : zig) - (w.pos[k - 1].z), 1f);
+                for (int k = 1; k < n; k++) w.links.Add(new WorldLink { a = k, b = k + 1 });
+                return w;
+            }
+            // khung vòng: lưới tam giác (cho phép vòng lẻ), đi uốn khúc quanh 1 "hồ" ở giữa, có chỗ thụt vào như mê cung
+            var cells = n == Loop17.Length ? Loop17 : RingCells(n);
+            const float cell = 80f;
+            for (int k = 1; k <= n; k++)
+            {
+                var (q, r) = cells[k - 1];
+                w.pos[k] = new P2((q + r * 0.5f) * cell, r * 0.866f * cell);
+            }
+            for (int k = 1; k < n; k++) w.links.Add(new WorldLink { a = k, b = k + 1 });
+            w.links.Add(new WorldLink { a = 1, b = n, loop = true });
+            w.Relax();
+
+            // đường tắt: cặp trên/dưới gần nhau nhất, không qua đảo khác, mỗi đảo tối đa 1 cầu tắt, các cầu tắt cách xa nhau
+            var cands = new List<(int a, int b, float len)>();
+            for (int i = 1; i <= n; i++)
+                for (int j = i + 2; j <= n; j++)
+                {
+                    if (w.Link(i, j) != null || w.LoopGap(i, j) < 4) continue;   // đường tắt phải bỏ qua ít nhất 3 đảo
+                    float len = w.pos[i].Dist(w.pos[j]) - IslandProgression.Radius(i) - IslandProgression.Radius(j) - ShoreGap * 2f;
+                    if (len > Water * 3.2f) continue;
+                    if (!w.SegmentClear(i, j)) continue;
+                    cands.Add((i, j, len));
+                }
+            int want = Math.Max(1, n / 5);
+            var used = new List<(int a, int b)>();
+            foreach (var c in cands.OrderBy(c => c.len))
+            {
+                if (used.Count >= want) break;
+                if (used.Any(u => Math.Abs(u.a - c.a) < 3 || Math.Abs(u.b - c.b) < 3 || u.a == c.b || u.b == c.a)) continue;
+                used.Add((c.a, c.b));
+                w.links.Add(new WorldLink { a = c.a, b = c.b, shortcut = true });
+            }
+            return w;
+        }
+
+        // vòng 17 ô trên lưới tam giác (toạ độ trục q, r): đáy đi đông, lên sườn phải, đỉnh đi tây có 1 khúc thụt
+        // vào trong (đảo 10-11), xuống sườn trái về lại đảo 1. Ô trống ở giữa = hồ nước.
+        private static readonly (int q, int r)[] Loop17 =
+        {
+            (0, 0), (1, 0), (2, 0), (3, 0), (4, 0), (4, 1), (4, 2), (3, 3), (2, 3),
+            (2, 2), (1, 2), (1, 3), (0, 4), (-1, 4), (-1, 3), (-1, 2), (-1, 1)
+        };
+
+        /// <summary>Số đảo khác 17: vòng lục giác đơn giản quanh tâm (đủ ô thì dừng).</summary>
+        private static (int q, int r)[] RingCells(int n)
+        {
+            var list = new List<(int, int)>();
+            int ring = 1;
+            while (list.Count < n)
+            {
+                list.Clear();
+                var dirs = new[] { (1, 0), (0, 1), (-1, 1), (-1, 0), (0, -1), (1, -1) };
+                int q = ring, r = -ring;
+                for (int side = 0; side < 6; side++)
+                    for (int st = 0; st < ring; st++) { list.Add((q, r)); q += dirs[(side + 1) % 6].Item1; r += dirs[(side + 1) % 6].Item2; }
+                ring++;
+            }
+            // vòng quá dài: rút bớt ô (giữ thứ tự) - cầu sẽ được kéo ngắn lại khi Relax
+            var res = new (int, int)[n];
+            for (int i = 0; i < n; i++) res[i] = list[(int)((long)i * list.Count / n)];
+            return res;
+        }
+
+        /// <summary>
+        /// Nắn vị trí: cầu đúng chiều dài (lò xo), đảo không chạm nhau, kéo nhẹ vào giữa cho vòng gọn
+        /// (sinh chỗ 2 nhánh vòng sát nhau để bắc đường tắt). Tất định: cùng số đảo luôn ra cùng bản đồ.
+        /// </summary>
+        private void Relax()
+        {
+            var ids = pos.Keys.OrderBy(k => k).ToList();
+            for (int it = 0; it < 4000; it++)
+            {
+                float pull = it < 3000 ? 0.004f : 0f;
+                float cx = ids.Average(k => pos[k].x), cz = ids.Average(k => pos[k].z);
+                var move = ids.ToDictionary(k => k, k => new P2((cx - pos[k].x) * pull, (cz - pos[k].z) * pull));
+                for (int i = 0; i < ids.Count; i++)
+                    for (int j = i + 1; j < ids.Count; j++)
+                    {
+                        int a = ids[i], b = ids[j];
+                        var A = pos[a]; var B = pos[b];
+                        float d = Math.Max(0.01f, A.Dist(B));
+                        bool linked = Link(a, b) != null;
+                        float want = linked ? LinkDist(a, b) : IslandProgression.Radius(a) + IslandProgression.Radius(b) + ShoreGap * 2f + 9f;
+                        int mid = LoopGap(a, b) == 2 ? (Next(a) == Prev(b) ? Next(a) : Prev(a)) : 0;
+                        if (!linked && mid > 0)
+                        {
+                            // góc tại đảo giữa >= 105°: cầu vào/ra không quặt gắt, đường mòn trong đảo đủ dài
+                            float la = LinkDist(a, mid), lb = LinkDist(mid, b);
+                            want = Math.Max(want, (float)Math.Sqrt(la * la + lb * lb + 2 * la * lb * 0.26));
+                        }
+                        if (!linked && d >= want) continue;
+                        float f = (d - want) * 0.25f / d;
+                        float mx = (B.x - A.x) * f, mz = (B.z - A.z) * f;
+                        move[a] = new P2(move[a].x + mx, move[a].z + mz);
+                        move[b] = new P2(move[b].x - mx, move[b].z - mz);
+                    }
+                foreach (var k in ids) pos[k] = new P2(pos[k].x + move[k].x, pos[k].z + move[k].z);
+            }
+            // đảo 1 làm gốc
+            var o = pos[1];
+            foreach (var k in ids) pos[k] = new P2(pos[k].x - o.x, pos[k].z - o.z);
+        }
+
+        private static P2 Step(P2 from, int a, int b, float dz, float sx)
+        {
+            float d = LinkDist(a, b);
+            return new P2(from.x + sx * (float)Math.Sqrt(Math.Max(1f, d * d - dz * dz)), from.z + dz);
+        }
+
+        /// <summary>Đoạn cầu a-b không cắt qua đảo khác.</summary>
+        public bool SegmentClear(int a, int b)
+        {
+            var A = pos[a]; var B = pos[b];
+            var line = new List<P2> { A, B };
+            foreach (var kv in pos)
+            {
+                if (kv.Key == a || kv.Key == b) continue;
+                if (IslandProgression.PolyDistanceStatic(line, kv.Value) < IslandProgression.Radius(kv.Key) + ShoreGap + 3f) return false;
+            }
+            return true;
         }
     }
 
@@ -176,6 +420,17 @@ namespace ButcherHero.Playtest
 
         private static readonly Dictionary<int, IslandPlan> Cache = new Dictionary<int, IslandPlan>();
         private static GameMasterDatabaseSO _cacheDb;
+        private static WorldMap _world;
+        private static GameMasterDatabaseSO _worldDb;
+
+        /// <summary>Bản đồ thế giới (vị trí tâm đảo + cầu nối), dùng chung cho mọi đảo.</summary>
+        public static WorldMap World(GameMasterDatabaseSO db)
+        {
+            if (_world == null || _worldDb != db) { _world = WorldMap.Build(db.islands.islands.Count); _worldDb = db; }
+            return _world;
+        }
+
+        public static float PolyDistanceStatic(List<P2> line, P2 p) => IslandPlan.PolyDistance(line, p.x, p.z);
 
         public static IslandPlan Get(GameMasterDatabaseSO db, int islandId)
         {
@@ -191,7 +446,7 @@ namespace ButcherHero.Playtest
             var plan = new IslandPlan
             {
                 islandId = id,
-                radius = 26f + 0.75f * id,
+                radius = Radius(id),
                 unlockText = isl.unlock_milestone,
                 recommendedDps = isl.recommended_power
             };
@@ -254,7 +509,7 @@ namespace ButcherHero.Playtest
             }
             else plan.questTitle = $"Dọn sạch {isl.name}";
 
-            Layout(plan, isl);
+            Layout(plan, isl, db);
             return plan;
         }
 
@@ -283,27 +538,144 @@ namespace ButcherHero.Playtest
             m.attackInterval = role == MobRole.Swarm ? 0.9f : role == MobRole.Tank ? 1.6f : role == MobRole.Ranged ? 1.8f : 1.2f;
             m.soulMult = (float)Math.Max(0.5, m.hp / Math.Max(1.0, isl.mob_hp));
             m.keyChanceMult = role == MobRole.Elite ? 5f : role == MobRole.Resource ? 0.5f : 1f;
+            m.counter = CounterFor(db, isl, rep);   // biến thể Alpha cùng loài: cùng điểm yếu
             return m;
         }
 
-        // ---------- bố cục: xuất phát phía nam (vòng hồi máu) -> đường mòn uốn lượn -> các bãi theo độ khó -> Cổng Boss phía bắc
-        private static void Layout(IslandPlan plan, IslandEntry isl)
+        public static float Radius(int id) => 26f + 0.75f * id;
+
+        // ---------- khắc chế theo quái
+        /// <summary>"Pierce (Đâm)" / "Cut (-50%)" / "Magic/Cut" -> "Pierce" / "Cut" / "Magic/Cut"; "None"/"Neutral" -> "".</summary>
+        public static string TypeKey(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            int k = s.IndexOf('(');
+            string t = (k >= 0 ? s.Substring(0, k) : s).Trim();
+            return t.Equals("None", StringComparison.OrdinalIgnoreCase) || t.Equals("Neutral", StringComparison.OrdinalIgnoreCase) ? "" : t;
+        }
+
+        /// <summary>"Cut (-50%)" -> ("Cut", -0.5). Không có % thì trả về def.</summary>
+        public static void ParseRes(string s, float def, out string type, out float res)
+        {
+            type = TypeKey(s);
+            res = def;
+            if (string.IsNullOrEmpty(s)) return;
+            int a = s.IndexOf('('), b = s.IndexOf('%');
+            if (a >= 0 && b > a && float.TryParse(s.Substring(a + 1, b - a - 1).Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float v))
+                res = v / 100f;
+        }
+
+        /// <summary>
+        /// Độ mạnh Yếu/Kháng của đảo: lấy từ quái đại diện cùng đảo trong sheet (đảo sau yếu/kháng mạnh hơn: -50% -> -70%, +50% -> +90%).
+        /// Đảo không có quái đại diện (vd đảo 16): dùng đảo gần nhất có dữ liệu, ưu tiên đảo trước.
+        /// </summary>
+        public static void IslandMagnitude(GameMasterDatabaseSO db, int id, out float weak, out float resist)
+        {
+            weak = -0.5f; resist = 0.5f;
+            var reps = db.enemiesBestiary?.representative_enemies;
+            if (reps == null) return;
+            for (int d = 0; d < 17; d++)
+                foreach (int k in new[] { id - d, id + d })
+                {
+                    var list = reps.Where(r => r.island_id == k && !r.archetype.StartsWith("Resource")).ToList();
+                    if (list.Count == 0) continue;
+                    float w = 0f, rs = 0f;
+                    foreach (var r in list)
+                    {
+                        ParseRes(r.weakness, -0.5f, out _, out float wv);
+                        ParseRes(r.resistance, 0.5f, out _, out float rv);
+                        w = Math.Min(w, wv); rs = Math.Max(rs, rv);
+                    }
+                    weak = w < 0 ? w : -0.5f; resist = rs > 0 ? rs : 0.5f;
+                    return;
+                }
+        }
+
+        /// <summary>Khắc chế của 1 quái: đúng dòng bestiary nếu có, không thì Yếu/Kháng của đảo với độ mạnh theo đảo.</summary>
+        public static EnemyCounter CounterFor(GameMasterDatabaseSO db, IslandEntry isl, RepresentativeEnemyEntry rep)
+        {
+            var c = new EnemyCounter();
+            IslandMagnitude(db, isl.island_id, out float wm, out float rm);
+            if (rep != null)
+            {
+                c.fromSheet = true;
+                c.damageType = TypeKey(rep.damage_type);
+                ParseRes(rep.weakness, wm, out c.weakType, out c.weakRes);
+                ParseRes(rep.resistance, rm, out c.resistType, out c.resistRes);
+                if (c.weakType.Length == 0) c.weakRes = 0f;
+                if (c.resistType.Length == 0) c.resistRes = 0f;
+            }
+            else
+            {
+                c.weakType = TypeKey(isl.weakness_type); c.weakRes = wm;
+                c.resistType = TypeKey(isl.resistance_type); c.resistRes = rm;
+            }
+            return c;
+        }
+
+        public static RepresentativeEnemyEntry BossRep(GameMasterDatabaseSO db, int id) =>
+            db.enemiesBestiary?.representative_enemies.Find(e => e.island_id == id && e.archetype.StartsWith("Gate"));
+
+        // Tên Gate Boss cho các đảo sheet chưa có quái Gate Guardian (02/07 chỉ có đảo 1, 3, 5, 9, 17). Tên tự đặt;
+        // khi sheet bổ sung dòng Gate Guardian cho đảo đó thì tên trong sheet được dùng thay.
+        private static readonly Dictionary<int, string> FillBossNames = new Dictionary<int, string>
+        {
+            { 2, "Canyon Warden" }, { 4, "Dune Tyrant" }, { 6, "Sugar Colossus" }, { 7, "Dread Corsair" },
+            { 8, "Mycelium Matriarch" }, { 10, "Drowned Admiral" }, { 11, "Ossuary Lord" }, { 12, "Tidebound Leviathan" },
+            { 13, "Iron Juggernaut" }, { 14, "Temple Oracle" }, { 15, "Damned Reaper" }, { 16, "Nightwood Hollow King" }
+        };
+
+        public static string BossName(GameMasterDatabaseSO db, IslandEntry isl)
+        {
+            var rep = BossRep(db, isl.island_id);
+            if (rep != null) return rep.name;
+            return FillBossNames.TryGetValue(isl.island_id, out var n) ? n : $"{isl.name} Guardian";
+        }
+
+        public static EnemyCounter BossCounter(GameMasterDatabaseSO db, IslandEntry isl) => CounterFor(db, isl, BossRep(db, isl.island_id));
+
+        // ---------- bố cục: vòng hồi máu ở cửa cầu vào -> đường mòn uốn lượn qua giữa đảo -> các bãi theo độ khó -> Cổng Boss ở cửa cầu ra
+        private static void Layout(IslandPlan plan, IslandEntry isl, GameMasterDatabaseSO db)
         {
             float R = plan.radius;
             var rng = new Random(isl.island_id * 92821 + 7);
-            plan.start = new P2(0, -(R - 6f));
-            plan.gate = new P2(0, R - 6.5f);
+            var world = World(db);
+            plan.inDir = world.InDir(isl.island_id);
+            plan.outDir = world.OutDir(isl.island_id);
+            plan.start = new P2(plan.inDir.x * (R - 6f), plan.inDir.z * (R - 6f));
+            plan.gate = new P2(plan.outDir.x * (R - 6.5f), plan.outDir.z * (R - 6.5f));
+            // Bezier bậc 2 đi qua gần tâm đảo (cầu vào/ra lệch góc nhau thì đường vẫn băng qua giữa đảo)
+            var ctl = new P2(-(plan.start.x + plan.gate.x) * 0.5f, -(plan.start.z + plan.gate.z) * 0.5f);
             float amp = R * 0.3f;
             float sgn = isl.island_id % 2 == 0 ? 1f : -1f;
             float ph = (float)rng.NextDouble() * 6.283f;
             const int N = 48;
             for (int k = 0; k <= N; k++)
             {
-                float t = k / (float)N;
+                float t = k / (float)N, u = 1f - t;
+                float bx = u * u * plan.start.x + 2 * u * t * ctl.x + t * t * plan.gate.x;
+                float bz = u * u * plan.start.z + 2 * u * t * ctl.z + t * t * plan.gate.z;
+                float dx = 2 * u * (ctl.x - plan.start.x) + 2 * t * (plan.gate.x - ctl.x);
+                float dz = 2 * u * (ctl.z - plan.start.z) + 2 * t * (plan.gate.z - ctl.z);
+                float len = (float)Math.Sqrt(dx * dx + dz * dz);
+                float nx = len > 1e-5f ? -dz / len : 1f, nz = len > 1e-5f ? dx / len : 0f;
                 float env = (float)Math.Sin(Math.PI * t);
-                float x = sgn * amp * (float)Math.Sin(2 * Math.PI * t) * (0.65f + 0.35f * env) + amp * 0.3f * (float)Math.Sin(3 * Math.PI * t + ph) * env;
-                float z = plan.start.z + (plan.gate.z - plan.start.z) * t;
-                plan.path.Add(new P2(x, z));
+                float w = sgn * amp * (float)Math.Sin(2 * Math.PI * t) * (0.65f + 0.35f * env) * env + amp * 0.3f * (float)Math.Sin(3 * Math.PI * t + ph) * env;
+                var p = new P2(bx + nx * w, bz + nz * w);
+                float l = p.Length, lim = R - 5f;
+                if (l > lim) p = new P2(p.x / l * lim, p.z / l * lim);
+                plan.path.Add(p);
+            }
+            // lối nhánh ra cầu: cửa vào/ra thẳng ra mép, đường tắt nối từ mép vào điểm gần nhất của đường mòn
+            plan.spurs.Add(new List<P2> { plan.start, new P2(plan.inDir.x * (R + 1f), plan.inDir.z * (R + 1f)) });
+            plan.spurs.Add(new List<P2> { plan.gate, new P2(plan.outDir.x * (R + 1f), plan.outDir.z * (R + 1f)) });
+            foreach (var d in world.ShortcutDirs(isl.island_id))
+            {
+                var rim = new P2(d.x * (R + 1f), d.z * (R + 1f));
+                var inner = new P2(d.x * (R - 4f), d.z * (R - 4f));
+                P2 near = plan.path[0]; float bd = float.MaxValue;
+                foreach (var q in plan.path) { float dd = q.Dist(inner); if (dd < bd) { bd = dd; near = q; } }
+                plan.spurs.Add(new List<P2> { near, inner, rim });
             }
 
             // bãi đặt cạnh đường mòn, xen kẽ hai bên; dò quanh vị trí mong muốn tới khi không đè đường/bãi khác
@@ -333,9 +705,26 @@ namespace ButcherHero.Playtest
                     }
                     if (placed) break;
                 }
+                // dự phòng 1: dò cả đảo (vòng tròn đồng tâm), ưu tiên chỗ gần vị trí mong muốn trên đường mòn
+                for (float rad = c.radius; !placed && rad >= 3.5f; rad -= 1f)
+                {
+                    c.radius = rad;
+                    var wantP = PointAt(plan.path, want, out _, out _);
+                    P2 best = default; float bestD = float.MaxValue;
+                    for (float rr = 4f; rr < R - 4f; rr += 1.5f)
+                        for (int k = 0; k < 48; k++)
+                        {
+                            double a = k / 48.0 * Math.PI * 2;
+                            var q = new P2((float)Math.Cos(a) * rr, (float)Math.Sin(a) * rr);
+                            if (!CampFits(plan, c, q, i)) continue;
+                            float dd = q.Dist(wantP);
+                            if (dd < bestD) { bestD = dd; best = q; }
+                        }
+                    if (bestD < float.MaxValue) { c.center = best; c.pathT = want; placed = true; }
+                }
                 if (!placed)
                 {
-                    // dự phòng: bãi nhỏ lại, đặt ngay mép đường
+                    // dự phòng 2: bãi nhỏ lại, đặt ngay mép đường
                     c.radius = 3.5f;
                     var p = PointAt(plan.path, want, out float tx, out float tz);
                     float off = c.radius + plan.pathWidth * 0.5f + 1f;

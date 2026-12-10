@@ -151,19 +151,50 @@ internal static class Program
         Console.WriteLine("== Kế hoạch đảo (IslandProgression)");
         string dump = Environment.GetEnvironmentVariable("BH_LAYOUT_JSON"); // xuất bố cục để vẽ preview (Tools/ConfigHarness/plot_layout.py)
         var layouts = new List<object>();
+        var world = IslandProgression.World(db);
+        Console.WriteLine($"== Bản đồ thế giới: {world.pos.Count} đảo, {world.links.Count} cầu ({world.links.Count(l => l.shortcut)} đường tắt, vòng khép {world.links.Any(l => l.loop)})");
+        foreach (var l in world.links)
+        {
+            float len = world.pos[l.a].Dist(world.pos[l.b]) - IslandProgression.Radius(l.a) - IslandProgression.Radius(l.b);
+            Console.WriteLine($"  Cầu {l.a,2} - {l.b,2}: dài {len:0.#} m{(l.shortcut ? " (đường tắt)" : l.loop ? " (khép vòng)" : "")} | {l.UnlockText}");
+            if (len < WorldMap.ShoreGap * 2f + 4f) { Console.WriteLine($"[FAIL] Cầu {l.a}-{l.b} quá ngắn"); _failures++; }
+            if (len > 60f) { Console.WriteLine($"[FAIL] Cầu {l.a}-{l.b} quá dài"); _failures++; }
+            if (!world.SegmentClear(l.a, l.b)) { Console.WriteLine($"[FAIL] Cầu {l.a}-{l.b} cắt qua đảo khác"); _failures++; }
+        }
+        foreach (var a in world.pos.Keys)
+            foreach (var b in world.pos.Keys.Where(b => b > a))
+                if (world.pos[a].Dist(world.pos[b]) < IslandProgression.Radius(a) + IslandProgression.Radius(b) + WorldMap.ShoreGap * 2f + 4f) { Console.WriteLine($"[FAIL] Đảo {a} chạm đảo {b}"); _failures++; }
         foreach (var isl in db.islands.islands)
         {
             var plan = IslandProgression.Build(db, isl.island_id);
             string camps = string.Join(" | ", plan.camps.Select(c => $"{c.mob.role}:{c.mob.name} x{c.quota} ({c.spawners}sp, HP {PlaytestSimulation.Fmt(c.mob.hp)})"));
             Console.WriteLine($"  Đảo {isl.island_id,2} R{plan.radius:0.#} rương {plan.chestSpots.Count}/{isl.hidden_chests}: {camps}");
+            var bc = IslandProgression.BossCounter(db, isl);
+            Console.WriteLine($"      khắc chế: {string.Join(" | ", plan.camps.Select(c => $"{c.mob.name} yếu {c.mob.counter.WeakText} kháng {c.mob.counter.ResistText}{(c.mob.counter.fromSheet ? "*" : "")}"))}");
+            Console.WriteLine($"      Boss {IslandProgression.BossName(db, isl)}: vũ khí {(bc.damageType.Length > 0 ? bc.damageType : "-")}, yếu {bc.WeakText}, kháng {bc.ResistText}");
+            foreach (var c in plan.camps)
+            {
+                var ct = c.mob.counter;
+                if (ct.weakType.Length > 0 && Math.Abs(ct.MultFor(ct.weakType) - (1 - ct.weakRes)) > 1e-4) { Console.WriteLine($"[FAIL] {c.mob.name}: hệ số yếu sai"); _failures++; }
+                if (ct.weakType.Length > 0 && ct.MultFor(ct.weakType) <= 1f) { Console.WriteLine($"[FAIL] {c.mob.name}: điểm yếu không tăng sát thương"); _failures++; }
+                if (ct.resistType.Length > 0 && ct.MultFor(ct.resistType) >= 1f) { Console.WriteLine($"[FAIL] {c.mob.name}: kháng không giảm sát thương"); _failures++; }
+            }
             layouts.Add(new
             {
                 island = isl.island_id, name = isl.name, plan.radius, plan.regenRadius, plan.pathWidth,
                 start = new[] { plan.start.x, plan.start.z }, gate = new[] { plan.gate.x, plan.gate.z },
-                path = plan.path.Select(q => new[] { q.x, q.z }), chests = plan.chestSpots.Select(q => new[] { q.x, q.z }),
+                path = plan.path.Select(q => new[] { q.x, q.z }), spurs = plan.spurs.Select(sp => sp.Select(q => new[] { q.x, q.z })),
+                world = new[] { world.pos[isl.island_id].x, world.pos[isl.island_id].z },
+                links = world.LinksOf(isl.island_id).Where(l => l.a == isl.island_id).Select(l => new { to = l.b, l.shortcut, l.loop }),
+                chests = plan.chestSpots.Select(q => new[] { q.x, q.z }),
                 camps = plan.camps.Select(c => new { c.title, mob = c.mob.name, role = c.mob.role.ToString(), c.quota, c.radius, center = new[] { c.center.x, c.center.z } })
             });
             if (plan.chestSpots.Count < isl.hidden_chests) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: chỉ đặt được {plan.chestSpots.Count} rương"); _failures++; }
+            {
+                float dot = plan.inDir.x * plan.outDir.x + plan.inDir.z * plan.outDir.z;
+                double ang = Math.Acos(Math.Max(-1, Math.Min(1, dot))) * 180 / Math.PI;
+                if (ang < 60) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: cầu vào/ra lệch nhau chỉ {ang:0}°"); _failures++; }
+            }
             if (plan.camps.Any(c => c.center.Length > plan.radius - 2f)) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: bãi ra ngoài mép đảo"); _failures++; }
             foreach (var c in plan.camps)
             {

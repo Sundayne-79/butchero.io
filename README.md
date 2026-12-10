@@ -15,17 +15,28 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
 ### Bản 3D góc nhìn từ trên (`Scripts/Runtime/Rpg/`)
 - Điều khiển: WASD/phím mũi tên, hoặc kéo joystick ở nửa dưới bên trái màn hình (chuột/cảm ứng). Lăn chuột để zoom. Hero chỉ di chuyển theo người chơi; khi quái vào tầm thì tự vung vũ khí.
 - Đảo: 17 đảo low-poly có vách tầng đất, nước toon (nông/sâu, vòng bọt, lấp lánh), cây cỏ lắc theo gió, trang trí riêng mỗi đảo. Rương ẩn (model có nắp mở) đúng số `hidden_chests`, mở được +3 Keys (lưu theo save).
-- **Thế giới liền mạch:** 17 đảo xếp thành 1 chuỗi theo hướng bắc, nối nhau bằng cầu gỗ.
-  - Cầu bắt đầu ngay sau Cổng Boss của đảo N và dẫn tới Vòng Hồi Máu của đảo N+1.
-  - Giữa cầu có **cổng khóa** (song sắt + biển "[KHÓA] Đảo N+1"). Cổng mở khi hạ Gate Boss đảo N, đúng tiến trình `unlockedIsland` của master sheet.
+- **Thế giới mê cung vòng** (`WorldMap` trong `IslandProgression.cs`): 17 đảo xếp thành 1 vòng uốn khúc, nối nhau bằng cầu gỗ.
+  - Cầu chính: Cổng Boss đảo N -> Vòng Hồi Máu đảo N+1. Đảo 17 nối ngược về đảo 1 để khép vòng.
+  - 2 **đường tắt** nối 2 nhánh vòng nằm sát nhau (3-10 và 11-15). Mỗi đường tắt bỏ qua ít nhất 3 đảo.
+  - Vị trí đảo lấy từ khung lưới tam giác, rồi nắn bằng lò xo: cầu đúng dài 14.4 m, đảo không chạm nhau, góc cầu vào/ra ≥ 105°. Bản đồ tất định, cùng số đảo luôn ra cùng hình.
+  - Mỗi cầu có **cổng khóa** (song sắt + biển "[KHÓA]"). Cầu chính mở khi hạ Gate Boss đảo N, đúng `unlockedIsland` của master sheet. Đường tắt và cầu khép vòng mở khi đã tới đảo xa hơn.
   - Biển khóa hiện tiến độ: số bãi quái đã dọn, Boss đã sẵn sàng chưa.
-  - Thắng Boss không còn dịch chuyển: song sắt hạ xuống, hero tự đi qua cầu sang đảo mới. Đi ngược về đảo cũ để farm cũng được.
-  - Đang đứng ở đảo nào thì bãi quái, Boss, ánh sáng, nước, HUD theo đảo đó. Game chỉ dựng đảo hiện tại + 2 đảo kề.
-  - Bảng Bản đồ vẫn dịch chuyển nhanh tới đảo đã mở.
+  - Thắng Boss không dịch chuyển: song sắt hạ xuống, hero tự đi qua cầu sang đảo mới. Đi ngược về đảo cũ để farm cũng được.
+  - Đang đứng ở đảo nào thì bãi quái, Boss, ánh sáng, nước, HUD theo đảo đó. Game dựng đảo hiện tại + mọi đảo nối cầu với nó (tối đa 3).
+  - Bảng Bản đồ có sơ đồ vòng (đảo, cầu chính, đường tắt, cầu đang khóa) và vẫn dịch chuyển nhanh tới đảo đã mở.
+  - Xem trước: `BH_LAYOUT_JSON=layout.json dotnet run --project Tools/ConfigHarness -c Release`, rồi `python3 Tools/ConfigHarness/plot_layout.py layout.json islands.png world.png`.
 - Map mỗi đảo (`IslandProgression.cs`, dùng chung cho game 3D, bản idle và bot):
-  - Xuất phát ở **Vòng Hồi Máu** phía nam: đứng trong vòng hồi 12% máu/giây, quái không vào được.
-  - Một **đường mòn** uốn lượn dẫn lên phía bắc. Dọc đường là **3–6 bãi quái** xếp theo độ khó (số bãi = 3 + đảo/5).
-  - **Cổng Boss** ở cuối đường. **Rương ẩn** giấu sát mép đảo, xa đường mòn. Đảo to dần: bán kính 26 + 0.75 × số đảo.
+  - Xuất phát ở **Vòng Hồi Máu** cạnh cầu vào: đứng trong vòng hồi 12% máu/giây, quái không vào được.
+  - Một **đường mòn** uốn lượn băng qua giữa đảo. Dọc đường là **3–6 bãi quái** xếp theo độ khó (số bãi = 3 + đảo/5).
+  - **Cổng Boss** ở cuối đường, ngay cửa cầu ra. Đường tắt có lối nhánh nối từ cầu vào đường mòn.
+  - **Rương ẩn** giấu sát mép đảo, xa đường mòn. Đảo to dần: bán kính 26 + 0.75 × số đảo.
+- **Khắc chế theo đặc điểm quái** (07_enemies_bestiary + ma trận khắc chế 01_master_config):
+  - Mỗi quái có Vũ khí quái / Yếu / Kháng riêng. Ví dụ Grass Goblin: yếu Cut (-50%), kháng Smash (+50%).
+  - Sát thương = ATK × (1 − resistance) theo vũ khí đang cầm. Yếu -50% -> x1.5. Kháng +75% -> x0.25. Kẹp trong [0.1, 1.9].
+  - Quái sheet chưa ghi thì lấy Yếu/Kháng của đảo. Độ mạnh lấy theo quái đại diện cùng đảo (đảo sau mạnh hơn: -50% -> -70%, +50% -> +90%). Đảo không có quái đại diện (đảo 16) dùng đảo gần nhất.
+  - Số sát thương: trắng = thường, vàng = crit, đỏ = supercrit, xám = bị kháng, "KHẮC" = đánh trúng điểm yếu.
+  - Trên đầu quái hiện "KHẮC x1.5" / "KHÁNG x0.5". Quái đang nhắm và Boss hiện dòng Vũ khí quái / Yếu / Kháng. Bảng nhiệm vụ gắn nhãn này cho từng bãi.
+  - Gate Boss chưa có trong sheet (đảo 2, 4, 6-8, 10-16) dùng tên tự đặt trong `IslandProgression.BossName`. Sheet bổ sung dòng Gate Guardian thì tên trong sheet được dùng thay.
 - Quái theo archetype của sheet, mở dần theo đảo: Resource và Swarm từ đảo 1, Bruiser và Tank từ đảo 2, Ranged từ đảo 4, Elite từ đảo 7.
   - Có quái đại diện trong `representative_enemies` thì dùng số liệu thật.
   - Archetype còn thiếu thì sinh từ công thức đảo: `mob_hp × hp_mult`, `mob_atk × atk_mult`, CD spawner `spawner_cd_sec × spawn_cd_mult`.

@@ -538,6 +538,25 @@ namespace ButcherHero.Playtest
             return dmg;
         }
 
+        /// <summary>
+        /// Một đòn của hero lên 1 quái cụ thể: ATK x khắc chế theo đặc điểm quái (vũ khí đang cầm vs Yếu/Kháng của quái), crit / supercrit.
+        /// </summary>
+        public double RollHeroHit(EnemyCounter counter, out bool crit, out bool superCrit, out float counterMult)
+        {
+            var st = Stats;
+            var w = string.IsNullOrEmpty(Save.weaponId) ? null : Db.equipment.GetWeapon(Save.weaponId);
+            counterMult = counter != null && w != null ? counter.MultFor(w.archetype) : st.counterMult;
+            double dmg = st.atk * counterMult;
+            crit = _rng.NextDouble() < st.critChance;
+            superCrit = false;
+            if (crit)
+            {
+                dmg *= st.critMult;
+                if (_rng.NextDouble() < st.superCritChance) { dmg *= st.superCritMult / st.critMult; superCrit = true; }
+            }
+            return dmg;
+        }
+
         /// <summary>Sát thương hero nhận: Armor DR (13_defense_combat_math), block, sàn sát thương tối thiểu.</summary>
         public double ComputeDamageTaken(double raw, out bool blocked)
         {
@@ -570,7 +589,7 @@ namespace ButcherHero.Playtest
             keyDropped = _rng.NextDouble() < Math.Min(1f, Tuning.keyDropChance * keyChanceMult);
             if (keyDropped) Save.chestKeys++;
             if (!wasOpen && GateOpen)
-                AddLog($"[BOSS] Gate Boss đảo {isl.island_id} đã sẵn sàng! Tới Cổng đỏ phía bắc.");
+                AddLog($"[BOSS] Gate Boss đảo {isl.island_id} đã sẵn sàng! Tới Cổng đỏ.");
             return souls;
         }
 

@@ -136,6 +136,7 @@ namespace ButcherHero.Playtest.Rpg
         {
             if (_cam == null) return;
             float s = _uiScale;
+            var focus = _hero != null && !_hero.Dead ? (_hero.pendingTarget != null && _hero.pendingTarget.Alive ? _hero.pendingTarget : NearestEnemy(_hero.root.position, 9f)) : null;
             foreach (var e in _enemies)
             {
                 if (!e.Alive || e.root == null) continue;
@@ -148,7 +149,13 @@ namespace ButcherHero.Playtest.Rpg
                 {
                     var old = _small.fontSize;
                     _small.fontSize = Mathf.RoundToInt(15 * s);
-                    Shadow(new Rect(r.x - 20 * s, r.y - 20 * s, bw + 40 * s, 20 * s), $"<b>{PlaytestSimulation.Fmt(e.hp)}</b>", _small, TextAnchor.MiddleCenter);
+                    Shadow(new Rect(r.x - 20 * s, r.y - 20 * s, bw + 40 * s, 20 * s), $"<b>{PlaytestSimulation.Fmt(e.hp)}</b> {CounterTag(e.counter)}", _small, TextAnchor.MiddleCenter);
+                    if (e == focus)
+                    {
+                        // quái đang nhắm: đặc điểm khắc chế (vũ khí quái / yếu / kháng)
+                        _small.fontSize = Mathf.RoundToInt(13 * s);
+                        Shadow(new Rect(r.x - 130 * s, r.y + bh + 2 * s, bw + 260 * s, 20 * s), CounterLine(e.counter), _small, TextAnchor.MiddleCenter);
+                    }
                     _small.fontSize = old;
                 }
             }
@@ -159,15 +166,15 @@ namespace ButcherHero.Playtest.Rpg
                 float bw = 80f * s, bh = 10f * s;
                 Bar(new Rect(sp.x - bw / 2, Screen.height - sp.y, bw, bh), (float)(_sim.HeroHp / _sim.Stats.maxHp), new Color(0.3f, 0.9f, 0.4f));
             }
-            // biển khóa trên cổng cầu sang đảo kế
-            foreach (var z in _zones.Values)
+            // biển khóa trên cổng các cầu đang khóa
+            foreach (var b in _bridges)
             {
-                if (!z.hasBridge || z.bridgeOpen) continue;
-                var sp = _cam.WorldToScreenPoint(z.root.position + new Vector3(0, 4.6f, z.bridgeGateZ));
+                if (b.open || b.root == null) continue;
+                var sp = _cam.WorldToScreenPoint(b.root.TransformPoint(new Vector3(0, 4.6f, b.gateZ)));
                 if (sp.z < 0 || sp.x < -300 || sp.x > Screen.width + 300 || sp.y < -100 || sp.y > Screen.height + 100) continue;
-                var nx = database.islands.GetIsland(z.id + 1);
-                string need = $"Mở khi hạ Gate Boss đảo {z.id}";
-                if (z.id == _builtIsland && _plan != null && _plan.camps.Count > 0)
+                var nx = database.islands.GetIsland(b.link.b);
+                string need = b.link.UnlockText;
+                if (b.link.b == b.link.a + 1 && b.link.a == _builtIsland && _plan != null && _plan.camps.Count > 0)
                 {
                     int done = 0;
                     for (int i = 0; i < _plan.camps.Count; i++) if (_sim.CampDone(i)) done++;
@@ -176,7 +183,7 @@ namespace ButcherHero.Playtest.Rpg
                 var old = _small.fontSize;
                 _small.fontSize = Mathf.RoundToInt(16 * s);
                 Shadow(new Rect(sp.x - 180 * s, Screen.height - sp.y - 50 * s, 360 * s, 70 * s),
-                    $"<b><color=#FFD54F>[KHÓA]</color> Đảo {z.id + 1}: {nx?.name}</b>\n<size={Mathf.RoundToInt(13 * s)}>{need}</size>", _small, TextAnchor.MiddleCenter);
+                    $"<b><color=#FFD54F>[KHÓA]</color> {(b.link.shortcut || b.link.loop ? "Đường tắt" : "Cầu")} sang đảo {b.link.b}: {nx?.name}</b>\n<size={Mathf.RoundToInt(13 * s)}>{need}</size>", _small, TextAnchor.MiddleCenter);
                 _small.fontSize = old;
             }
             // vòng hồi quái ở spawner trống
@@ -218,7 +225,7 @@ namespace ButcherHero.Playtest.Rpg
             Shadow(new Rect(20, 14, 350, 34), $"<b>{isl.island_id}. {isl.name}</b>", _title);
             Shadow(new Rect(20, 48, 350, 26), $"<color=#7CFC8A>Yếu: {isl.weakness_type}</color>  <color=#FF8A80>Kháng: {isl.resistance_type}</color>", _small);
             bool open = _sim.GateOpen;
-            Shadow(new Rect(20, 74, 350, 26), open ? "<color=#FF6B5B><b>Cổng Boss mở: tới Cổng đỏ phía Bắc!</b></color>" : $"Dọn bãi quái: <b>{_sim.GateProgress:P0}</b> để mở Cổng Boss", _small);
+            Shadow(new Rect(20, 74, 350, 26), open ? "<color=#FF6B5B><b>Cổng Boss mở: tới Cổng đỏ!</b></color>" : $"Dọn bãi quái: <b>{_sim.GateProgress:P0}</b> để mở Cổng Boss", _small);
             Bar(new Rect(20, 102, 340, 10), open ? 1f : _sim.GateProgress, new Color(1f, 0.6f, 0.2f));
             Shadow(new Rect(20, 118, 350, 30), $"<color=#C9A0FF>Souls <b>{PlaytestSimulation.Fmt(_sim.Save.souls)}</b></color>   <color=#FFD54F>Keys <b>{_sim.Save.chestKeys}</b></color>", _label);
         }
@@ -250,7 +257,7 @@ namespace ButcherHero.Playtest.Rpg
                 int k = Mathf.Min(_sim.CampKills(i), c.quota);
                 bool done = k >= c.quota;
                 string col = done ? "#7CFC8A" : i == _nearCamp ? "#FFFFFF" : "#C8C8C8";
-                Shadow(new Rect(20, yy, 340, 24), $"<color={col}>{(done ? "[Xong]" : (i + 1) + ".")} {c.verb} {c.mob.name}  <b>{k}/{c.quota}</b></color>", _small);
+                Shadow(new Rect(20, yy, 340, 24), $"<color={col}>{(done ? "[Xong]" : (i + 1) + ".")} {c.verb} {c.mob.name}  <b>{k}/{c.quota}</b></color> {CounterTag(c.mob.counter)}", _small);
                 yy += 24;
             }
             if (!string.IsNullOrEmpty(_plan.questHint)) { Shadow(new Rect(20, yy, 340, 24), $"<size=13><i>{_plan.questHint}</i></size>", _small); yy += 24; }
@@ -259,14 +266,39 @@ namespace ButcherHero.Playtest.Rpg
             Shadow(new Rect(20, yy, 340, 24), $"<size=13>DPS khuyến nghị <color={dc}><b>{PlaytestSimulation.Fmt(_plan.recommendedDps)}</b></color>  |  Thưởng: {_plan.unlockText}</size>", _small);
         }
 
+        private string HeroWeaponArchetype()
+        {
+            var w = string.IsNullOrEmpty(_sim.Save.weaponId) ? null : database.equipment.GetWeapon(_sim.Save.weaponId);
+            return w != null ? w.archetype : "";
+        }
+
+        /// <summary>Nhãn ngắn: vũ khí đang cầm khắc chế / bị kháng bởi quái này.</summary>
+        private string CounterTag(EnemyCounter c)
+        {
+            if (c == null) return "";
+            float m = c.MultFor(HeroWeaponArchetype());
+            if (m > 1.01f) return $"<color=#7CFC8A><b>KHẮC x{m:0.#}</b></color>";
+            if (m < 0.99f) return $"<color=#A0A0A0><b>KHÁNG x{m:0.##}</b></color>";
+            return "";
+        }
+
+        /// <summary>Dòng đặc điểm quái như banner đảo: vũ khí quái | Yếu | Kháng (+ hệ số với vũ khí đang cầm).</summary>
+        private string CounterLine(EnemyCounter c)
+        {
+            if (c == null) return "";
+            string dmg = c.damageType.Length > 0 ? $"Vũ khí quái: <b>{c.damageType}</b>  " : "";
+            return $"{dmg}<color=#7CFC8A>Yếu: {c.WeakText}</color>  <color=#FF8A80>Kháng: {c.ResistText}</color>  {CounterTag(c)}";
+        }
+
         private void DrawBossBar(float w)
         {
             if (_boss == null) return;
-            var r = new Rect(w * 0.5f - 230, 230, 460, 70);
+            var r = new Rect(w * 0.5f - 230, 230, 460, 96);
             Fill(r, new Color(0, 0, 0, 0.55f));
             Shadow(new Rect(r.x + 10, r.y + 4, r.width - 20, 28), $"<b>{_boss.name}</b>   <color=#FFD54F>{Mathf.Max(0, _sim.BossTimeLimit - _bossElapsed):0.0}s</color>", _label, TextAnchor.MiddleCenter);
             Bar(new Rect(r.x + 10, r.y + 36, r.width - 20, 22), (float)(_boss.hp / _boss.maxHp), new Color(0.9f, 0.2f, 0.2f));
             Shadow(new Rect(r.x + 10, r.y + 34, r.width - 20, 26), $"{PlaytestSimulation.Fmt(Math.Max(0, _boss.hp))} / {PlaytestSimulation.Fmt(_boss.maxHp)}", _small, TextAnchor.MiddleCenter);
+            Shadow(new Rect(r.x + 10, r.y + 62, r.width - 20, 26), CounterLine(_boss.counter), _small, TextAnchor.MiddleCenter);
         }
 
         private void DrawMinimap(Rect r)
@@ -477,6 +509,7 @@ namespace ButcherHero.Playtest.Rpg
         private void DrawMapPanel()
         {
             GUILayout.Label($"<b>BẢN ĐỒ</b>  <size=16>Đã mở {_sim.Save.unlockedIsland}/{_sim.MaxIsland} đảo</size>", _title);
+            DrawWorldGraph(GUILayoutUtility.GetRect(10, 300, GUILayout.ExpandWidth(true)));
             _scroll = GUILayout.BeginScrollView(_scroll);
             foreach (var i in database.islands.islands)
             {
@@ -485,11 +518,70 @@ namespace ButcherHero.Playtest.Rpg
                 GUI.enabled = unlocked && !here;
                 var plan = IslandProgression.Get(database, i.island_id);
                 string camps = string.Join(", ", plan.camps.Select(c => $"{c.mob.name} x{c.quota}"));
-                string txt = $"{(here ? "> " : unlocked ? "" : "[khóa] ")}<b>{i.island_id}. {i.name}</b>  <size=15>{i.biome} | Boss HP {PlaytestSimulation.Fmt(i.gate_boss_hp)} | DPS gợi ý {PlaytestSimulation.Fmt(i.recommended_power)}</size>\n<size=13>{camps}  |  Thưởng: {i.unlock_milestone}{(unlocked || i.island_id == 1 ? "" : $"  |  Mở khóa: hạ Gate Boss đảo {i.island_id - 1} rồi đi qua cầu")}</size>";
+                string txt = $"{(here ? "> " : unlocked ? "" : "[khóa] ")}<b>{i.island_id}. {i.name}</b>  <size=15>{i.biome} | Boss HP {PlaytestSimulation.Fmt(i.gate_boss_hp)} | DPS gợi ý {PlaytestSimulation.Fmt(i.recommended_power)}</size>\n<size=13>{camps}  |  Thưởng: {i.unlock_milestone}{(unlocked || i.island_id == 1 ? "" : $"  |  Mở khóa: hạ Gate Boss đảo {i.island_id - 1} rồi đi qua cầu")}{WorldLinksText(i.island_id)}</size>";
                 if (GUILayout.Button(txt, _btn, GUILayout.Height(72))) { _panel = Panel.None; TravelTo(i.island_id); }
                 GUI.enabled = true;
             }
             GUILayout.EndScrollView();
+        }
+
+        private string WorldLinksText(int id)
+        {
+            var extra = WorldGraph.LinksOf(id).Where(l => l.shortcut || l.loop).Select(l => $"đảo {l.Other(id)}{(l.IsOpen(_sim.Save.unlockedIsland) ? "" : " (khóa)")}").ToList();
+            return extra.Count == 0 ? "" : "  |  Đường tắt: " + string.Join(", ", extra);
+        }
+
+        /// <summary>Sơ đồ vòng mê cung: đảo (chấm), cầu chính (nâu), cầu khép vòng / đường tắt (xanh), khóa = mờ.</summary>
+        private void DrawWorldGraph(Rect r)
+        {
+            var w = WorldGraph;
+            if (w.pos.Count == 0 || Event.current.type != EventType.Repaint) return;
+            var old = GUI.color;
+            GUI.color = new Color(0.05f, 0.2f, 0.3f, 0.85f);
+            GUI.DrawTexture(r, _white);
+            float minx = w.pos.Values.Min(p => p.x) - 45, maxx = w.pos.Values.Max(p => p.x) + 45;
+            float minz = w.pos.Values.Min(p => p.z) - 45, maxz = w.pos.Values.Max(p => p.z) + 45;
+            float k = Mathf.Min(r.width / (maxx - minx), r.height / (maxz - minz));
+            Vector2 offs = new Vector2(r.x + (r.width - (maxx - minx) * k) * 0.5f, r.y + (r.height - (maxz - minz) * k) * 0.5f);
+            Vector2 M(P2 p) => offs + new Vector2((p.x - minx) * k, (maxz - p.z) * k);
+            int unlocked = _sim.Save.unlockedIsland;
+            foreach (var l in w.links)
+            {
+                bool open = l.IsOpen(unlocked);
+                Color c = l.shortcut || l.loop ? new Color(0.45f, 0.85f, 1f) : new Color(0.75f, 0.52f, 0.3f);
+                if (!open) c = Color.Lerp(c, Color.gray, 0.6f) * new Color(1, 1, 1, 0.6f);
+                Line(M(w.pos[l.a]), M(w.pos[l.b]), c, Mathf.Max(3f, 5f * k));
+            }
+            foreach (var kv in w.pos)
+            {
+                var m = M(kv.Value);
+                float rad = IslandProgression.Radius(kv.Key) * k;
+                bool un = kv.Key <= unlocked, here = kv.Key == _sim.Save.currentIsland;
+                GUI.color = un ? RpgArt.Biome(kv.Key).ground : new Color(0.3f, 0.33f, 0.35f);
+                GUI.DrawTexture(new Rect(m.x - rad, m.y - rad, rad * 2, rad * 2), _circle);
+                if (here)
+                {
+                    GUI.color = Color.white;
+                    GUI.DrawTexture(new Rect(m.x - 7, m.y - 7, 14, 14), _circle);
+                }
+                GUI.color = Color.white;
+                var al = _small.alignment;
+                _small.alignment = TextAnchor.MiddleCenter;
+                GUI.Label(new Rect(m.x - 40, m.y - (here ? 26 : 12), 80, 24), $"<b>{kv.Key}</b>", _small);
+                _small.alignment = al;
+            }
+            GUI.color = old;
+        }
+
+        private void Line(Vector2 a, Vector2 b, Color c, float width)
+        {
+            var d = b - a;
+            float ang = Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg;
+            var m = GUI.matrix;
+            GUI.color = c;
+            GUIUtility.RotateAroundPivot(ang, a);
+            GUI.DrawTexture(new Rect(a.x, a.y - width * 0.5f, d.magnitude, width), _white);
+            GUI.matrix = m;
         }
 
         private void DrawSettingsPanel()

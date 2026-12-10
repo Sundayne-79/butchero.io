@@ -10,6 +10,7 @@ Shader "ButcherHero/Water"
         _IslandRadius ("Island Radius", Float) = 30
         _IslB ("Neighbor Island B", Vector) = (0,0,0,0)
         _IslC ("Neighbor Island C", Vector) = (0,0,0,0)
+        _IslD ("Neighbor Island D", Vector) = (0,0,0,0)
         _ShoreWidth ("Shallow Width", Float) = 9
         _WaveHeight ("Wave Height", Float) = 0.12
         _Seed ("Seed", Float) = 0
@@ -31,7 +32,7 @@ Shader "ButcherHero/Water"
             float _BH_LookSet, _BH_Exposure, _BH_Sparkle;
             float _IslandRadius, _ShoreWidth, _WaveHeight, _Seed;
             // đảo kề (chuỗi đảo nối cầu): xy = tâm (x, z), z = bán kính, w = seed; z = 0 là không có
-            float4 _IslB, _IslC;
+            float4 _IslB, _IslC, _IslD;
 
             struct appdata { float4 vertex : POSITION; };
             struct v2f { float4 pos : SV_POSITION; float3 wp : TEXCOORD0; UNITY_FOG_COORDS(1) };
@@ -44,25 +45,23 @@ Shader "ButcherHero/Water"
                 return radius + 0.6 + 1.2 + 0.9 * sin(ang * 3.0 + seed) + 0.5 * sin(ang * 7.0 + seed * 1.7);
             }
 
-            // khoảng cách ra biển tính từ bờ đảo gần nhất (đảo hiện tại ở gốc + tối đa 2 đảo kề)
+            void nearIsl(float2 p, float4 isl, inout float d, inout float ang)
+            {
+                if (isl.z <= 0) return;
+                float2 q = p - isl.xy;
+                float a = atan2(q.y, q.x);
+                float dn = length(q) - edgeR(a, isl.z, isl.w);
+                if (dn < d) { d = dn; ang = a; }
+            }
+
+            // khoảng cách ra biển tính từ bờ đảo gần nhất (đảo hiện tại ở gốc + tối đa 3 đảo kề trên bản đồ vòng)
             float shoreDist(float2 p, out float ang)
             {
                 ang = atan2(p.y, p.x);
                 float d = length(p) - edgeR(ang, _IslandRadius, _Seed);
-                if (_IslB.z > 0)
-                {
-                    float2 q = p - _IslB.xy;
-                    float a = atan2(q.y, q.x);
-                    float db = length(q) - edgeR(a, _IslB.z, _IslB.w);
-                    if (db < d) { d = db; ang = a; }
-                }
-                if (_IslC.z > 0)
-                {
-                    float2 q = p - _IslC.xy;
-                    float a = atan2(q.y, q.x);
-                    float dc = length(q) - edgeR(a, _IslC.z, _IslC.w);
-                    if (dc < d) { d = dc; ang = a; }
-                }
+                nearIsl(p, _IslB, d, ang);
+                nearIsl(p, _IslC, d, ang);
+                nearIsl(p, _IslD, d, ang);
                 return d;
             }
 

@@ -1,7 +1,7 @@
 """Vẽ preview bố cục 17 đảo (đường mòn, bãi quái, vòng hồi máu, cổng, rương ẩn) từ JSON do harness xuất.
 
     BH_LAYOUT_JSON=layout.json dotnet run --project Tools/ConfigHarness -c Release -- <jsonDir> 0.1
-    python3 Tools/ConfigHarness/plot_layout.py layout.json Tools/ConfigHarness/layout_preview.png
+    python3 Tools/ConfigHarness/plot_layout.py layout.json Tools/ConfigHarness/layout_preview.png [Tools/ConfigHarness/world_preview.png]
 """
 import json
 import math
@@ -61,5 +61,54 @@ def main(src, dst):
     print("saved", dst)
 
 
+
+
+def world(src, dst):
+    """Bản đồ thế giới: tâm đảo, cầu chính, cầu khép vòng, đường tắt (vẽ cả đường mòn/bãi trong từng đảo)."""
+    data = json.load(open(src, encoding="utf-8"))
+    xs = [i["world"][0] for i in data]
+    zs = [i["world"][1] for i in data]
+    pad = 60
+    minx, maxx, minz, maxz = min(xs) - pad, max(xs) + pad, min(zs) - pad, max(zs) + pad
+    k = 1500 / (maxx - minx)
+    W, H = int((maxx - minx) * k), int((maxz - minz) * k) + 30
+    img = Image.new("RGB", (W, H), (20, 60, 90))
+    d = ImageDraw.Draw(img)
+    try:
+        font = ImageFont.truetype("DejaVuSans.ttf", 15)
+    except OSError:
+        font = ImageFont.load_default()
+
+    def P(x, z):
+        return ((x - minx) * k, (maxz - z) * k + 30)
+
+    byid = {i["island"]: i for i in data}
+    for isl in data:
+        for l in isl["links"]:
+            o = byid[l["to"]]
+            col = (255, 120, 220) if l["shortcut"] else (120, 220, 255) if l["loop"] else (170, 120, 70)
+            d.line([P(*isl["world"]), P(*o["world"])], fill=col, width=max(3, int(4.8 * k)))
+    for isl in data:
+        wx, wz = isl["world"]
+        R = isl["radius"]
+        x, y = P(wx, wz)
+        d.ellipse([x - (R + 2.2) * k, y - (R + 2.2) * k, x + (R + 2.2) * k, y + (R + 2.2) * k], fill=(64, 120, 70))
+        for sp in isl["spurs"] + [isl["path"]]:
+            d.line([P(wx + p[0], wz + p[1]) for p in sp], fill=(196, 160, 104), width=max(2, int(isl["pathWidth"] * k)))
+        for c in isl["camps"]:
+            cx, cy = P(wx + c["center"][0], wz + c["center"][1])
+            r = c["radius"] * k
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=ROLE_COLOR.get(c["role"], (255, 255, 255)))
+        sx, sy = P(wx + isl["start"][0], wz + isl["start"][1])
+        d.ellipse([sx - 4, sy - 4, sx + 4, sy + 4], fill=(90, 255, 140))
+        gx, gy = P(wx + isl["gate"][0], wz + isl["gate"][1])
+        d.rectangle([gx - 5, gy - 5, gx + 5, gy + 5], fill=(230, 50, 50))
+        d.text((x - 30, y - 8), f'{isl["island"]}. {isl["name"]}', fill=(255, 255, 255), font=font)
+    d.text((10, 6), "Nâu = cầu chính (mở khi hạ Gate Boss), xanh = cầu khép vòng, hồng = đường tắt; xanh lá = hồi máu, đỏ = Cổng Boss", fill=(255, 255, 255), font=font)
+    img.save(dst)
+
+
 if __name__ == "__main__":
     main(sys.argv[1], sys.argv[2])
+    if len(sys.argv) > 3:
+        world(sys.argv[1], sys.argv[3])

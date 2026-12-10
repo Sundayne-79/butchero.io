@@ -129,6 +129,7 @@ namespace ButcherHero.Playtest.Rpg
         public int campIndex = -1;
         public float pendingStrike = -1f; // đòn thường đang vung: trúng khi về 0
         public float keyChanceMult = 1f;
+        public EnemyCounter counter;      // Yếu/Kháng riêng của quái (null = theo đảo)
 
         // model thật (null = hình khối primitive)
         public RpgAnim anim;
