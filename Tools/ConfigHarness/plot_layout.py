@@ -46,6 +46,9 @@ def main(src, dst):
         d.ellipse([x - r, y - r, x + r, y + r], fill=(90, 255, 140), outline=(255, 255, 255))
         x, y = P(isl["gate"])
         d.rectangle([x - 6, y - 6, x + 6, y + 6], fill=(230, 50, 50))
+        for g in isl.get("guides", []):
+            x, y = P(g)
+            d.ellipse([x - 2.5, y - 2.5, x + 2.5, y + 2.5], fill=(60, 50, 40))
         for ch in isl["chests"]:
             x, y = P(ch)
             d.rectangle([x - 3, y - 3, x + 3, y + 3], fill=(255, 215, 70))
@@ -144,6 +147,10 @@ def world(src, dst):
             cx, cy = P(wx + c["center"][0], wz + c["center"][1])
             r = c["radius"] * k
             d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=ROLE_COLOR.get(c["role"], (255, 255, 255)), outline=(0, 0, 0))
+        for g in isl.get("guides", []):
+            bx, by = P(wx + g[0], wz + g[1])
+            r = 1.4 * k
+            d.ellipse([bx - r, by - r, bx + r, by + r], fill=(70, 60, 50))
         gx, gy = P(wx + isl["gate"][0], wz + isl["gate"][1])
         d.rectangle([gx - 5, gy - 5, gx + 5, gy + 5], fill=(230, 50, 50))
     for (a, b) in links:

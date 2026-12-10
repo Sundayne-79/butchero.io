@@ -127,6 +127,69 @@ namespace ButcherHero.Playtest
             return best;
         }
 
+        /// <summary>
+        /// Vật chắn dẫn đường (học từ map mẫu): vật to (đá/cụm cây/tường) xếp thành hàng 2 bên đường mòn và lối nhánh,
+        /// cách mép đường 2.6–4 m, theo nhịp "2–3 cụm rồi 1 khoảng hở" để đường đọc rõ mà vẫn có chỗ lách ra khám phá.
+        /// Chừa trống: bãi quái (khoảng đánh rộng), vòng hồi máu, Cổng Boss, rương ẩn.
+        /// Thêm vài cụm to dọc mép vùng (bờ kênh/biển) để đóng khung vùng. Trả về vị trí cục bộ của vùng.
+        /// </summary>
+        public List<P2> GuideSpots(WorldMap w, int seed)
+        {
+            var rng = new Random(seed);
+            var res = new List<P2>();
+            var cen = w.pos[islandId];
+            bool Ok(P2 p)
+            {
+                if (PathDistance(p.x, p.z) < pathWidth * 0.5f + 1.8f) return false;
+                if (p.Dist(start) < regenRadius + 3.5f || p.Dist(gate) < 8f) return false;
+                foreach (var c in camps) if (p.Dist(c.center) < c.radius + 2.5f) return false;
+                foreach (var c in chestSpots) if (p.Dist(c) < 3f) return false;
+                float gx = cen.x + p.x, gz = cen.z + p.z;
+                if (w.LandMetric(gx, gz) > -2.5f) return false;
+                if (w.RegionAt(gx, gz) != islandId) return false;
+                foreach (var q in res) if (q.Dist(p) < 3.4f) return false;
+                return true;
+            }
+            var lines = new List<List<P2>> { path };
+            lines.AddRange(spurs);
+            const float step = 6f;
+            foreach (var line in lines)
+            {
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    int run = 2 + rng.Next(2);   // số cụm liên tiếp trước khoảng hở
+                    float s = (float)rng.NextDouble() * step;
+                    for (int i = 0; i + 1 < line.Count; i++)
+                    {
+                        var a = line[i]; var b = line[i + 1];
+                        float dx = b.x - a.x, dz = b.z - a.z, len = (float)Math.Sqrt(dx * dx + dz * dz);
+                        if (len < 1e-3f) continue;
+                        float nx = -dz / len * side, nz = dx / len * side;
+                        for (; s < len; s += step)
+                        {
+                            if (run-- <= 0) { run = 2 + rng.Next(2); continue; }   // khoảng hở
+                            float off = pathWidth * 0.5f + 2.6f + (float)rng.NextDouble() * 1.4f;
+                            var p = new P2(a.x + dx / len * s + nx * off, a.z + dz / len * s + nz * off);
+                            if (Ok(p)) res.Add(p);
+                        }
+                        s -= len;
+                    }
+                }
+            }
+            // khung mép vùng: rải thưa sát bờ, 50% mỗi tia
+            var ext = w.Extent(islandId);
+            for (int k = 0; k < ext.Length; k += 3)
+            {
+                if (rng.NextDouble() < 0.5) continue;
+                double ang = k * Math.PI * 2 / ext.Length;
+                float r = ext[k] - 3.5f - (float)rng.NextDouble() * 2f;
+                if (r < 6f) continue;
+                var p = new P2((float)Math.Cos(ang) * r, (float)Math.Sin(ang) * r);
+                if (Ok(p)) res.Add(p);
+            }
+            return res;
+        }
+
         /// <summary>Điểm có nằm sát công trình (đường, bãi, cổng, vòng hồi máu) không: dùng để rải decor.</summary>
         public bool IsBusy(float x, float z, float margin = 0f)
         {

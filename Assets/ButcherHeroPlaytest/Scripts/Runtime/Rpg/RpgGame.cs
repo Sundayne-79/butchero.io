@@ -474,7 +474,7 @@ namespace ButcherHero.Playtest.Rpg
             }
             // trang trí: ven quảng trường, tránh sân giữa và lối mòn ra cổng
             var rng = new System.Random(4242);
-            int decor = Mathf.RoundToInt(RpgContinent.Area(z.extent) * 0.012f);
+            int decor = Mathf.RoundToInt(RpgContinent.Area(z.extent) * 0.005f);
             for (int i = 0, tries = 0; i < decor && tries < decor * 8; tries++)
             {
                 if (!RpgContinent.RandomInCell(w, id, z.extent, rng, 2f, out var p)) continue;
@@ -513,14 +513,18 @@ namespace ButcherHero.Playtest.Rpg
             }
             else
             {
-                // trang trí khắp ô đất của vùng, tránh đường mòn, bãi quái, cổng, vòng hồi máu, ranh giới và bờ biển
-                int decor = models && _cellExtent != null ? Mathf.RoundToInt(RpgContinent.Area(_cellExtent) * 0.014f) : Mathf.RoundToInt(IslandRadius * 1.7f);
-                for (int i = 0, tries = 0; i < decor && tries < decor * 6; tries++)
+                // 1) vật chắn dẫn đường: hàng vật to 2 bên đường mòn/lối nhánh + khung mép vùng (có collider)
+                if (models && _cellExtent != null)
+                    foreach (var g in _plan.GuideSpots(WorldGraph, isl.island_id * 104729))
+                        RpgArt.BuildBarrierModel(_biome, _world, V(g), rng);
+                // 2) điểm nhấn thưa: ít vật nhỏ, tránh sát đường để lối đi sạch, nền đất thoáng
+                int decor = models && _cellExtent != null ? Mathf.RoundToInt(RpgContinent.Area(_cellExtent) * 0.004f) : Mathf.RoundToInt(IslandRadius * 1.7f);
+                for (int i = 0, tries = 0; i < decor && tries < decor * 8; tries++)
                 {
                     Vector3 p;
                     if (models && _cellExtent != null) { if (!RpgContinent.RandomInCell(WorldGraph, _plan.islandId, _cellExtent, rng, 2f, out p)) continue; }
                     else p = RandomOnIsland(rng, 4f, IslandRadius - 1.5f);
-                    if (_plan.IsBusy(p.x, p.z, 0.5f)) continue;
+                    if (_plan.IsBusy(p.x, p.z, 0.5f) || (models && _plan.PathDistance(p.x, p.z) < _plan.pathWidth * 0.5f + 3f)) continue;
                     i++;
                     if (RpgArt.BuildDecorModel(_biome, _world, p, rng, _torchLights) == null) RpgArt.BuildDecor(_biome, _world, p, rng);
                 }
@@ -529,7 +533,7 @@ namespace ButcherHero.Playtest.Rpg
             {
                 float ext = _cellExtent != null ? _cellExtent.Max() : IslandRadius;
                 var cen = WorldGraph.pos[_plan.islandId];
-                RpgArt.BuildGroundCover(_biome, _theme, _world, rng, ext, Mathf.RoundToInt(ext * 4f), p =>
+                RpgArt.BuildGroundCover(_biome, _theme, _world, rng, ext, Mathf.RoundToInt(ext * 2.2f), p =>
                     _plan.PathDistance(p.x, p.z) < _plan.pathWidth * 0.6f
                     || WorldGraph.RegionAt(p.x + cen.x, p.z + cen.z) != _plan.islandId
                     || WorldGraph.LandMetric(p.x + cen.x, p.z + cen.z) > -2f);

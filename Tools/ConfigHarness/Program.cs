@@ -15,6 +15,7 @@ using Newtonsoft.Json.Linq;
 internal static class Program
 {
     private static int _failures;
+    private static float RpgContinentArea(float[] ext) => (float)ext.Sum(e => 0.5 * e * e * 2 * Math.PI / ext.Length);
 
     private static int Main(string[] args)
     {
@@ -241,6 +242,39 @@ internal static class Program
                     if (world.RegionAt(cw.x + q.x, cw.z + q.z) != isl.island_id || world.LandMetric(cw.x + q.x, cw.z + q.z) > -2f)
                     { Console.WriteLine($"[FAIL] Vùng {isl.island_id}: điểm ({q.x:0},{q.z:0}) nằm ngoài ô đất của vùng"); _failures++; break; }
             }
+            var guides = plan.GuideSpots(world, isl.island_id * 104729);
+            {
+                // vật chắn không được bịt đường: loang từ vòng hồi máu (lưới 0.7 m, vật chắn bán kính 1.4 m)
+                var cw = world.pos[isl.island_id];
+                const float gs = 0.7f; int n = (int)(world.Extent(isl.island_id).Max() / gs) + 3;
+                bool Free(int i, int j)
+                {
+                    float x = (i - n) * gs, z = (j - n) * gs;
+                    if (world.RegionAt(cw.x + x, cw.z + z) != isl.island_id || world.LandMetric(cw.x + x, cw.z + z) > -1.2f) return false;
+                    foreach (var g in guides) if ((g.x - x) * (g.x - x) + (g.z - z) * (g.z - z) < 1.4f * 1.4f) return false;
+                    return true;
+                }
+                var seen = new bool[2 * n + 1, 2 * n + 1];
+                var q = new Queue<(int, int)>();
+                int si = (int)Math.Round(plan.start.x / gs) + n, sj = (int)Math.Round(plan.start.z / gs) + n;
+                seen[si, sj] = true; q.Enqueue((si, sj));
+                while (q.Count > 0)
+                {
+                    var (i, j) = q.Dequeue();
+                    foreach (var (di, dj) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    {
+                        int a = i + di, b = j + dj;
+                        if (a < 0 || b < 0 || a > 2 * n || b > 2 * n || seen[a, b] || !Free(a, b)) continue;
+                        seen[a, b] = true; q.Enqueue((a, b));
+                    }
+                }
+                bool Reach(P2 t) { int i = (int)Math.Round(t.x / gs) + n, j = (int)Math.Round(t.z / gs) + n; return i >= 0 && j >= 0 && i <= 2 * n && j <= 2 * n && seen[i, j]; }
+                var targets = new List<P2> { plan.gate }; targets.AddRange(plan.camps.Select(c => c.center));
+                foreach (var sp in plan.spurs) foreach (var t in sp) if (world.RegionAt(cw.x + t.x, cw.z + t.z) == isl.island_id && world.LandMetric(cw.x + t.x, cw.z + t.z) < -2f) targets.Add(t);
+                foreach (var t in targets) if (!Reach(t)) { Console.WriteLine($"[FAIL] Vùng {isl.island_id}: vật chắn bịt đường tới ({t.x:0},{t.z:0})"); _failures++; break; }
+                float area = RpgContinentArea(world.Extent(isl.island_id));
+                Console.WriteLine($"      vật chắn dẫn đường: {guides.Count} cụm (~{guides.Count / area * 1000:0.0}/1000 m²)");
+            }
             var bc = IslandProgression.BossCounter(db, isl);
             Console.WriteLine($"      khắc chế: {string.Join(" | ", plan.camps.Select(c => $"{c.mob.name} yếu {c.mob.counter.WeakText} kháng {c.mob.counter.ResistText}{(c.mob.counter.fromSheet ? "*" : "")}"))}");
             Console.WriteLine($"      Boss {IslandProgression.BossName(db, isl)}: vũ khí {(bc.damageType.Length > 0 ? bc.damageType : "-")}, yếu {bc.WeakText}, kháng {bc.ResistText}");
@@ -260,6 +294,7 @@ internal static class Program
                 world = new[] { world.pos[isl.island_id].x, world.pos[isl.island_id].z }, landPad = WorldMap.LandPad, weight = world.Weight(isl.island_id), ring = world.ring,
                 links = world.LinksOf(isl.island_id).Where(l => l.a == isl.island_id || l.a == WorldMap.Plaza).Select(l => new { to = l.Other(isl.island_id), l.shortcut, l.loop }),
                 chests = plan.chestSpots.Select(q => new[] { q.x, q.z }),
+                guides = guides.Select(q => new[] { q.x, q.z }),
                 camps = plan.camps.Select(c => new { c.title, mob = c.mob.name, role = c.mob.role.ToString(), c.quota, c.radius, center = new[] { c.center.x, c.center.z } })
             });
             if (plan.chestSpots.Count < isl.hidden_chests) { Console.WriteLine($"[FAIL] Đảo {isl.island_id}: chỉ đặt được {plan.chestSpots.Count} rương"); _failures++; }

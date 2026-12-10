@@ -29,6 +29,12 @@ Project Unity 6 dựng từ **ButcherHero Unity ScriptableObject Pack** (16 JSON
   - Mỗi **cổng** có cột, đuốc, song sắt và biển "[KHÓA]". Cổng chính mở khi hạ Gate Boss vùng N, đúng `unlockedIsland` của master sheet. Cổng tắt mở khi đã tới vùng xa hơn.
   - Mặt đất: lưới chung toàn lục địa (ghép mép khít giữa các vùng). Màu đất pha dần sang biome bên kia trong dải 7 m quanh ranh giới. Gần biển chuyển cát rồi dốc xuống nước.
   - Mỗi biome có **hoa văn địa hình riêng**: hoa đồng cỏ, vân đá hẻm núi, hồ băng nứt, gợn đụn cát, bãi cát nhiệt đới, chấm bi kẹo, đốm bào tử, khe dung nham, vũng nước tàu ma, ô mộ, gạch tàn tích, tấm thép, sân đá cuội, vết nứt máu, rêu phát sáng, gạch đỏ ma cà rồng.
+  - **Vật chắn dẫn đường + trang trí thưa** (học từ map mẫu: nền đất thoáng, vật to đóng khung lối đi, ít vật nhỏ):
+    1. Hàng vật to (đá/cụm cây/tường đổ theo biome, có collider) 2 bên đường mòn và lối ra cổng, cách mép đường 2.6–4 m, mỗi 6 m một cụm.
+    2. Nhịp **2–3 cụm rồi 1 khoảng hở**: đường đọc rõ mà vẫn có chỗ lách ra khám phá/tìm rương.
+    3. Chừa trống: bãi quái (sân đánh rộng), vòng hồi máu, Cổng Boss, rương ẩn. Thêm vài cụm thưa dọc bờ kênh/biển để đóng khung vùng.
+    4. Vật nhỏ chỉ để điểm nhấn: ~4 vật / 1000 m² (trước 14), không đặt sát đường. Cỏ/hoa giảm còn ~55%. Quảng trường ~5 vật / 1000 m².
+    5. Harness kiểm: vật chắn không bịt đường tới bãi quái, Cổng Boss và các cổng (loang lưới 0.7 m).
   - Mỗi vùng giữ trang trí, quái và khắc chế riêng (xem phần quái và khắc chế bên dưới). Vào vùng mới hiện banner tên, môi trường, Yếu/Kháng.
   - Game dựng vùng đang đứng + các vùng giáp nó khi hero tới gần ranh giới (< 45 m, mỗi 0.4 s dựng tối đa 1 vùng), huỷ vùng đã xa (> 65 m). Sang vùng khác (vào sâu 3 m qua cổng) thì dời gốc toạ độ.
   - Bảng Bản đồ có sơ đồ vòng (vùng, cổng chính, cổng tắt, cổng đang khóa) và vẫn dịch chuyển nhanh tới vùng đã mở.
