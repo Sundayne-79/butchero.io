@@ -10,8 +10,22 @@ namespace ButcherHero.PlaytestEditor
 {
     public static class PlaytestEditorMenu
     {
+        private const string LoadingScenePath = "Assets/ButcherHeroPlaytest/Scenes/ButcherHeroLoading.unity";
         private const string ScenePath = "Assets/ButcherHeroPlaytest/Scenes/ButcherHero3D.unity";
         private const string DebugScenePath = "Assets/ButcherHeroPlaytest/Scenes/BalanceDebug.unity";
+
+        [MenuItem("Butcher Hero/Playtest/Play From Loading Screen", false, 19)]
+        public static void PlayFromLoading()
+        {
+            if (!System.IO.File.Exists(LoadingScenePath))
+            {
+                Debug.LogWarning($"[ButcherHero] Chưa tìm thấy {LoadingScenePath}.");
+                return;
+            }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EditorSceneManager.OpenScene(LoadingScenePath);
+            EditorApplication.isPlaying = true;
+        }
 
         [MenuItem("Butcher Hero/Playtest/Play Now", false, 20)]
         public static void PlayNow()

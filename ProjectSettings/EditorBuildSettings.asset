@@ -4,6 +4,12 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/ButcherHeroPlaytest/Scenes/ButcherHeroLoading.unity
+    guid: 3486e95ce0743794e8bd73f4f6399242
+  - enabled: 1
+    path: Assets/ButcherHeroPlaytest/Scenes/ButcherHero3D.unity
+    guid: 4e86191e433f32843affd74bb9306c63
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

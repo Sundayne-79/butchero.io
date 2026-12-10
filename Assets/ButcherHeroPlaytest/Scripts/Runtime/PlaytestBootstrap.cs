@@ -18,6 +18,7 @@ namespace ButcherHero.Playtest
 #endif
             if (Object.FindAnyObjectByType<IdlePlaytestGame>() != null) return;
             if (Object.FindAnyObjectByType<Rpg.RpgGame>() != null) return;
+            if (Object.FindAnyObjectByType<UI.ButcherHeroLoadingScreen>() != null) return;
 
             // Bản 3D RPG tự tạo camera + đèn nếu scene trống.
             var go = new GameObject("ButcherHero RPG");
