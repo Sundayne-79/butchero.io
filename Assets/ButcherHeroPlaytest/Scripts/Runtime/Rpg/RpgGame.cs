@@ -37,6 +37,8 @@ namespace ButcherHero.Playtest.Rpg
         // state
         private PlaytestSimulation _sim;
         private string _fatal;
+        private string _fatalDetail;
+        private Vector2 _fatalScroll;
         private Transform _world;
         private Camera _cam;
         private Light _sun;
@@ -121,7 +123,9 @@ namespace ButcherHero.Playtest.Rpg
             }
             catch (Exception ex)
             {
-                _fatal = ex.Message;
+                _fatal = $"{ex.GetType().Name}: {ex.Message}";
+                _fatalDetail = ex.ToString();
+                Debug.LogError("[ButcherHero] Lỗi khởi động: " + _fatalDetail);
                 Debug.LogException(ex);
             }
         }

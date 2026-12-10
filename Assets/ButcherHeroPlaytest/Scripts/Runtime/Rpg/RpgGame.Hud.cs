@@ -111,8 +111,21 @@ namespace ButcherHero.Playtest.Rpg
             {
                 GUI.matrix = Matrix4x4.Scale(new Vector3(_uiScale, _uiScale, 1));
                 Fill(new Rect(0, 0, w, h), new Color(0.1f, 0.1f, 0.12f));
-                GUI.Label(new Rect(30, 30, w - 60, h - 60), "<b>Butcher Hero không khởi động được</b>\n\n" + (_fatal ?? "Đang tải...") +
-                    "\n\n1. Cài package com.unity.nuget.newtonsoft-json\n2. Xem Console", _label);
+                if (_fatal == null)
+                {
+                    GUI.Label(new Rect(30, 30, w - 60, 60), _sim == null ? "Đang tải..." : "", _label);
+                    return;
+                }
+                GUI.Label(new Rect(30, 30, w - 60, 40), "<b>Butcher Hero không khởi động được</b>", _label);
+                // in nguyên văn lỗi (tắt rich text để ký tự < > trong lỗi không bị nuốt)
+                var plain = new GUIStyle(_label) { richText = false, fontSize = 16 };
+                string detail = string.IsNullOrEmpty(_fatalDetail) ? _fatal : _fatalDetail;
+                float th = plain.CalcHeight(new GUIContent(detail), w - 80);
+                _fatalScroll = GUI.BeginScrollView(new Rect(30, 80, w - 60, h - 200), _fatalScroll, new Rect(0, 0, w - 80, th));
+                GUI.Label(new Rect(0, 0, w - 80, th), detail, plain);
+                GUI.EndScrollView();
+                if (GUI.Button(new Rect(30, h - 110, 260, 60), "Copy lỗi", _btn)) GUIUtility.systemCopyBuffer = detail;
+                GUI.Label(new Rect(310, h - 110, w - 340, 80), "Gửi nội dung lỗi này (hoặc ảnh chụp) để sửa.", plain);
                 return;
             }
 
